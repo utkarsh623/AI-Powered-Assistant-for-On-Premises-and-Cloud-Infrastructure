@@ -95,6 +95,15 @@
 - Hardened `.github/workflows/ci.yml` (`npm audit --audit-level=moderate`, `audit:secrets`, `flutter test integration_test/app_e2e_test.dart -d flutter-tester`, and `--dart-define-from-file=env.example.json` Web build) and published the formal QA & Security report in `docs/test-report.md`.
 - Verified server checks (`format:check`, `lint`, `typecheck`, `13` Vitest files / `56` tests passing, `tsc` build, `0` `npm audit` vulnerabilities, `0` secret scan findings) and Flutter checks (`dart format --set-exit-if-changed`, `flutter analyze` `0` issues, `21` unit/widget tests + `1` headless E2E `integration_test`, `flutter build web`, and `flutter build apk --debug`).
 
+### Phase 12: Deployment (Configs, Signing, CI/CD & Docs Complete; Live Cloud & Phone Smoke Pending Credentials)
+- Added Render Blueprint (`render.yaml` with `autoDeploy: false`, `rootDir: server`, `/api/v1/health`, and explicit env variable mapping) plus multi-stage non-root `server/Dockerfile` and `.dockerignore` complementing existing `0.0.0.0:$PORT`, `trust proxy`, and graceful shutdown handlers.
+- Added Firebase Hosting configuration (`firebase.json` serving `app/build/web` with SPA `** -> /index.html` rewrite and bootstrap `no-cache` headers), `.firebaserc.example`, and updated `app/web/manifest.json` metadata.
+- Updated `supabase/config.jsonc` (`additional_redirect_urls` including `io.infraassist.app://reset-password` and documented `email_sent = 2`/hour limit).
+- Configured branded Android & Web launcher icons (`app/android/app/src/main/res/mipmap-*`, XML adaptive icon `mipmap-anydpi-v26/ic_launcher.xml`, `app/web/icons/*`), added `app/android/key.properties.example`, and updated `app/android/app/build.gradle.kts` to fail release builds cleanly unless untracked `android/key.properties` or `INFRAASSIST_KEYSTORE_*` signing env vars are supplied.
+- Built reusable CI-gated release workflow (`.github/workflows/deploy.yml` requiring passing `ci.yml` gates via `workflow_call` before Supabase/Render/Firebase/APK release jobs) and cold-start-aware live smoke CLI (`server/src/utils/smoke.ts`, `scripts/smoke-test.ts`, `tests/smoke.test.ts`).
+- Documented Supabase/Render/Firebase/Android rollout, free-tier DB backup (`supabase db dump`) and rollback steps, cold-start/7-day DB pausing/2-email/hour SMTP warnings, and Demo-Day checklist in `docs/deployment.md` + `docs/setup.md`.
+- Verified server checks (`format:check`, `lint`, `typecheck`, `14` Vitest files / `57` tests passing, `tsc` build, `0` `npm audit` vulnerabilities) and Flutter checks (`dart format --set-exit-if-changed`, `flutter analyze` `0` issues, `21` unit/widget tests + `1` headless `integration_test`, `flutter build web --release`, `flutter build apk --debug`, plus fail-closed `assembleRelease` signing guard). *(Live Supabase DB push, Render/Firebase deployment, keystore creation, and live URL/Android phone smoke tests await cloud accounts, `server/.env`, and local signing keystore.)*
+
 ---
 
 ## Upcoming Phases
@@ -111,7 +120,7 @@
 | Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Implementation & offline tests green; live `npm run eval` run pending `.env` & review |
 | Phase 10 | Log Analysis (Optional) | Apr 2027 | Completed (tests, secret-leakage proof, web & APK builds green; live `.env` E2E pending) |
 | Phase 11 | Quality and Security | May 2027 | Completed (56 server + 22 Flutter tests, 0 vulnerabilities, 0 secret leaks, test report done) |
-| Phase 12 | Deployment | May 2027 | Pending |
+| Phase 12 | Deployment | May 2027 | Configs, CI/CD, signing, backup/rollback & docs green; live cloud/phone smoke pending accounts |
 | Phase 13 | Documentation and Thesis Support | May 2027 | Pending |
 
 ---
