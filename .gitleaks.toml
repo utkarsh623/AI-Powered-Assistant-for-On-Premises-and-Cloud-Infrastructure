@@ -1,0 +1,12 @@
+title = "InfraAssist Gitleaks Configuration"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow documentation and example template files without real credentials"
+paths = [
+  '''^\.env\.example$''',
+  '''^server/\.env\.example$''',
+  '''^app/env\.example\.json$''',
+]

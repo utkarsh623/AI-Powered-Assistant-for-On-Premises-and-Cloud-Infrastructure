@@ -1,0 +1,1 @@
+-- InfraAssist database seed file (populated in Phase 2).

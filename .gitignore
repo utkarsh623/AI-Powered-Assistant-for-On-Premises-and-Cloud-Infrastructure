@@ -1,0 +1,49 @@
+# Environment files & local secret configs (never commit real secrets)
+.env
+.env.*
+!.env.example
+app/env.json
+app/env.*.json
+!app/env.example.json
+
+# Node.js / Express server
+server/node_modules/
+server/dist/
+server/coverage/
+server/*.tsbuildinfo
+*.log
+npm-debug.log*
+
+# Flutter / Dart
+.dart_tool/
+.packages
+app/.flutter-plugins
+app/.flutter-plugins-dependencies
+app/build/
+app/coverage/
+*.iml
+.metadata
+
+# Android signing & generated artifacts
+*.jks
+*.keystore
+*.p12
+app/android/key.properties
+app/android/.gradle/
+app/android/local.properties
+app/android/app/debug/
+app/android/app/release/
+
+# Supabase local artifacts
+supabase/.temp/
+supabase/.branches/
+
+# Evaluation temporary outputs
+eval/runs/*.tmp.json
+
+# OS & IDE files
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

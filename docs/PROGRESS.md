@@ -1,0 +1,50 @@
+# InfraAssist Progress Log
+
+**Project:** AI-Powered Assistant for On-Premises and Cloud Infrastructure Setup and Troubleshooting Using Retrieval-Augmented Generation  
+**Institution:** IIT Patna — M.Tech. (Artificial Intelligence and Data Science)  
+**Candidate:** Upkar Chaudhary (`PA2503MTH416`)  
+**Supervisor:** Prashant Singh (Senior Solution Architect, HCL Technologies)  
+
+---
+
+## Completed Phases
+
+### Phase 0: Plan (Completed & Approved)
+- Reviewed Master Build Prompt and 14-page Semester III Thesis Progress Report.
+- Identified environment baseline (`Node v24.18.0`, `npm 11.16.0`, `Git 2.55.0`, `Flutter 3.38.3`, `OpenJDK 21.0.12`, `Firebase CLI`, Android SDK present; `supabase`, `gitleaks`, `adb` on PATH, and `docker` absent).
+- Produced architecture, data-flow, use-case, and ER diagrams, documented technical/operational risks, listed required accounts/keys, and mapped Phases 1–13 to January–May 2027.
+
+### Phase 1: Foundation (Completed)
+- Initialized dedicated Git repository on branch `main`.
+- Established monorepo layout (`/app`, `/server`, `/supabase`, `/eval`, `/docs`, `/.github/workflows`).
+- Added `.gitignore`, `.gitleaks.toml`, `.editorconfig`, `server/.env.example`, and `app/env.example.json`.
+- Built strict Express 5 + TypeScript + ESLint + Prettier + Vitest/Supertest server skeleton (`server/package-lock.json` committed) with fail-fast Zod startup env validation and `GET /api/v1/health`.
+- Built Flutter Web + Android skeleton (`app/pubspec.lock` committed) with `flutter_lints`, `AppConfig` compile-time define validation, and widget/unit tests.
+- Configured GitHub Actions CI (`secret-scan` via pinned Gitleaks `v8.30.1`, `server-ci`, `app-ci`).
+- Verified locally: server (`format:check`, `lint`, `typecheck`, `5/5` Vitest tests, `tsc` build) and app (`dart format`, `flutter analyze`, `3/3` Flutter tests, `flutter build web --no-pub`). *(Local `gitleaks` scan and remote GitHub Actions execution pending GitHub push.)*
+
+---
+
+## Upcoming Phases
+
+| Phase | Name | Target Window | Status |
+| :--- | :--- | :--- | :--- |
+| Phase 2 | Database and Security Rules | Jan 2027 | Pending |
+| Phase 3 | Express API and Authentication | Jan 2027 | Pending |
+| Phase 4 | Document Ingestion | Feb 2027 | Pending |
+| Phase 5 | Retrieval | Feb 2027 | Pending |
+| Phase 6 | Grounded Answers | Feb 2027 | Pending |
+| Phase 7 | Flutter App | Mar 2027 | Pending |
+| Phase 8 | Admin Screens | Mar 2027 | Pending |
+| Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Pending |
+| Phase 10 | Log Analysis (Optional) | Apr 2027 | Pending |
+| Phase 11 | Quality and Security | May 2027 | Pending |
+| Phase 12 | Deployment | May 2027 | Pending |
+| Phase 13 | Documentation and Thesis Support | May 2027 | Pending |
+
+---
+
+## How a New Session Should Resume
+1. Read `docs/PROGRESS.md` and `docs/decisions.md`.
+2. Check `git log -n 5` and `git status`.
+3. Proceed to the next pending phase, verifying current official docs before adopting new packages or APIs.
