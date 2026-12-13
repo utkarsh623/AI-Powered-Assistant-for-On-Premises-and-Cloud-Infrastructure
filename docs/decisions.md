@@ -39,3 +39,15 @@
 - **Context:** Infrastructure queries mix paraphrased descriptions with exact error codes (`0x80070005`), ports (`5985`), and product/version names. Combining cosine distance, `ts_rank_cd`, and trigram similarity directly fails because raw score scales are incompatible.
 - **Decision:** Implement `public.hybrid_search` using `SECURITY INVOKER` (so RLS on `documents` and `chunks` remains active) and fuse semantic (`vector_cosine_ops` HNSW), English FTS (`websearch_to_tsquery` + GIN), and exact/trigram (`pg_trgm` GIN + boundary regex) ranks using Reciprocal Rank Fusion (`rrf_k = 50`).
 - **Consequences:** Single SQL RPC supports hybrid, semantic-only, and keyword-only evaluation modes cleanly by adjusting weights.
+
+## ADR-007: Per-Request User-Scoped Supabase Client vs. Admin Service Client
+- **Date:** 2026-12-13
+- **Context:** Calling Supabase from Express using `SUPABASE_SECRET_KEY` on user routes bypasses PostgreSQL Row Level Security and weakens multi-tenant isolation.
+- **Decision:** After verifying the caller's JWT via `auth.getUser(token)`, attach a per-request **user-scoped** client (`SUPABASE_PUBLISHABLE_KEY` + `Authorization: Bearer <jwt>`) for all user endpoints (`/me`, `/chat`, `/conversations`, `/feedback`, `/chunks`), and isolate `createAdminClient()` (`SUPABASE_SECRET_KEY`) strictly behind `requireRole('admin')`.
+- **Consequences:** Defense-in-depth—even an application-layer query bug on user routes remains constrained by PostgreSQL RLS.
+
+## ADR-008: Express 5 `req.validated*` Separation & Explicit `501` Hooks
+- **Date:** 2026-12-13
+- **Context:** Express 5 makes `req.query` a read-only getter, so mutating `req.query` inside validation middleware throws at runtime. Additionally, `/chat` generation and `/logs/analyze` belong to Phases 6 and 10.
+- **Decision:** Store Zod-validated payloads on `req.validatedBody` / `req.validatedParams` / `req.validatedQuery`, and inject `ChatResponder` / `LogAnalyzerService` interfaces that return an explicit `501 FEATURE_NOT_ENABLED` JSON error until Phases 6 and 10 wire their implementations.
+- **Consequences:** Express 5 strict routing works without prototype errors, zero fake answers are returned, and future phases plug in cleanly.

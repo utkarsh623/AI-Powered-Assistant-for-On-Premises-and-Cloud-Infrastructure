@@ -1,0 +1,160 @@
+import { Router } from 'express';
+import type { AppEnv } from '../config/env.js';
+import { openApiSpec } from '../config/openapi.js';
+import { createAdminDocumentsController } from '../controllers/adminDocuments.js';
+import { createAdminEvaluationController } from '../controllers/adminEvaluation.js';
+import { createChatController } from '../controllers/chat.js';
+import { getChunkById } from '../controllers/chunks.js';
+import {
+  deleteConversation,
+  listConversationMessages,
+  listConversations,
+  updateConversation,
+} from '../controllers/conversations.js';
+import { submitMessageFeedback } from '../controllers/feedback.js';
+import { createHealthController } from '../controllers/health.js';
+import { createLogsController } from '../controllers/logs.js';
+import { createMeController } from '../controllers/me.js';
+import { createRequireAuth, requireRole } from '../middleware/auth.js';
+import { createPerUserRateLimiter, type RateLimitConfig } from '../middleware/rateLimit.js';
+import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
+import {
+  analyzeLogsSchema,
+  chatRequestSchema,
+  createDocumentSchema,
+  createEvalQuestionSchema,
+  createEvalRunSchema,
+  createEvalScoreSchema,
+  feedbackRequestSchema,
+  idParamSchema,
+  listConversationsQuerySchema,
+  listDocumentsQuerySchema,
+  listEvalQuestionsQuerySchema,
+  listIngestionJobsQuerySchema,
+  updateConversationSchema,
+  updateDocumentSchema,
+} from '../schemas/api.js';
+import type { ChatResponder } from '../services/chat.js';
+import type { LogAnalyzerService } from '../services/logs.js';
+import type { SupabaseClientFactory } from '../services/supabase.js';
+
+export interface V1RouterDependencies {
+  env: AppEnv;
+  supabaseFactory: SupabaseClientFactory;
+  chatResponder: ChatResponder;
+  logAnalyzer: LogAnalyzerService;
+  rateLimits: {
+    api: RateLimitConfig;
+    chat: RateLimitConfig;
+  };
+}
+
+export function createV1Router(deps: V1RouterDependencies): Router {
+  const router = Router();
+  const requireAuth = createRequireAuth(deps.supabaseFactory);
+  const requireAdmin = requireRole('admin');
+  const apiRateLimiter = createPerUserRateLimiter(deps.rateLimits.api);
+  const chatRateLimiter = createPerUserRateLimiter(deps.rateLimits.chat);
+
+  const healthController = createHealthController();
+  const meController = createMeController(deps.env);
+  const chatController = createChatController(deps.env, deps.chatResponder);
+  const adminDocs = createAdminDocumentsController(deps.supabaseFactory);
+  const adminEval = createAdminEvaluationController(deps.env, deps.supabaseFactory);
+  const logsController = createLogsController(deps.logAnalyzer);
+
+  // Public routes
+  router.get('/health', healthController);
+  router.get('/openapi.json', (_req, res) => {
+    res.status(200).json(openApiSpec);
+  });
+
+  // Authenticated user routes (user-scoped Supabase client enforces RLS)
+  router.use(requireAuth, apiRateLimiter);
+
+  router.get('/me', meController);
+
+  router.post('/chat', chatRateLimiter, validateBody(chatRequestSchema), chatController);
+
+  router.get('/conversations', validateQuery(listConversationsQuerySchema), listConversations);
+  router.patch(
+    '/conversations/:id',
+    validateParams(idParamSchema),
+    validateBody(updateConversationSchema),
+    updateConversation
+  );
+  router.delete('/conversations/:id', validateParams(idParamSchema), deleteConversation);
+  router.get(
+    '/conversations/:id/messages',
+    validateParams(idParamSchema),
+    listConversationMessages
+  );
+
+  router.post(
+    '/messages/:id/feedback',
+    validateParams(idParamSchema),
+    validateBody(feedbackRequestSchema),
+    submitMessageFeedback
+  );
+
+  router.get('/chunks/:id', validateParams(idParamSchema), getChunkById);
+
+  router.post('/logs/analyze', chatRateLimiter, validateBody(analyzeLogsSchema), logsController);
+
+  // Admin routes (role guard + secret-key admin client)
+  const adminRouter = Router();
+  adminRouter.use(requireAdmin);
+
+  adminRouter.get('/documents', validateQuery(listDocumentsQuerySchema), adminDocs.listDocuments);
+  adminRouter.post('/documents', validateBody(createDocumentSchema), adminDocs.createDocument);
+  adminRouter.patch(
+    '/documents/:id',
+    validateParams(idParamSchema),
+    validateBody(updateDocumentSchema),
+    adminDocs.updateDocument
+  );
+  adminRouter.delete('/documents/:id', validateParams(idParamSchema), adminDocs.deleteDocument);
+  adminRouter.post(
+    '/documents/:id/reindex',
+    validateParams(idParamSchema),
+    adminDocs.reindexDocument
+  );
+  adminRouter.get(
+    '/ingestion-jobs',
+    validateQuery(listIngestionJobsQuerySchema),
+    adminDocs.listIngestionJobs
+  );
+
+  adminRouter.get(
+    '/evaluation/questions',
+    validateQuery(listEvalQuestionsQuerySchema),
+    adminEval.listQuestions
+  );
+  adminRouter.post(
+    '/evaluation/questions',
+    validateBody(createEvalQuestionSchema),
+    adminEval.createQuestion
+  );
+  adminRouter.get('/evaluation/runs', adminEval.listRuns);
+  adminRouter.post('/evaluation/runs', validateBody(createEvalRunSchema), adminEval.createRun);
+  adminRouter.get(
+    '/evaluation/runs/:id/results',
+    validateParams(idParamSchema),
+    adminEval.listRunResults
+  );
+  adminRouter.post(
+    '/evaluation/results/:id/scores',
+    validateParams(idParamSchema),
+    validateBody(createEvalScoreSchema),
+    adminEval.submitResultScore
+  );
+  adminRouter.get(
+    '/evaluation/runs/:id/export',
+    validateParams(idParamSchema),
+    adminEval.exportRunCsv
+  );
+
+  router.use('/admin', adminRouter);
+
+  return router;
+}

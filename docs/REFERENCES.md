@@ -23,6 +23,17 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [supabase/cli](https://github.com/supabase/cli) | ~2.5k | MIT | `supabase init`, `supabase migration new`, and `supabase db push` migration workflow. |
 | [supabase-community/chatgpt-your-files](https://github.com/supabase-community/chatgpt-your-files) | ~900+ | Read-only reference (license unverified in prompt; no code copied) | Conceptual inspiration only for document/chunk storage structure; zero code copied. |
 
+## Phase 3 Repositories
+
+| Repository | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [expressjs/express](https://github.com/expressjs/express) | ~65k+ | MIT | Express 5 router separation, async error propagation, and graceful HTTP shutdown patterns. |
+| [colinhacks/zod](https://github.com/colinhacks/zod) | ~44k+ | MIT | Zod v4 request body/params/query validation and startup environment schemas. |
+| [helmetjs/helmet](https://github.com/helmetjs/helmet) | ~11k+ | MIT | Security response header hardening middleware. |
+| [express-rate-limit/express-rate-limit](https://github.com/express-rate-limit/express-rate-limit) | ~3.3k+ | MIT | Per-user `keyGenerator`, IPv6-safe `ipKeyGenerator`, `draft-8` headers, and unified 429 handler. |
+| [pinojs/pino](https://github.com/pinojs/pino) | ~18k+ | MIT | Structured JSON logging with strict credential/header `redact` paths. |
+| [supabase/supabase-js](https://github.com/supabase/supabase-js) | ~4.6k+ | MIT | JWT verification via `auth.getUser(token)`, per-request user-scoped RLS client (`global.headers.Authorization`), and isolated admin service client. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

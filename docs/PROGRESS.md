@@ -32,13 +32,22 @@
 - Added offline SQL migration security audit (`server/tests/migrations.test.ts`) and live RLS isolation test suite (`server/tests/rls.integration.test.ts`, invoked via `npm run test:rls`).
 - Live `supabase db push` and `npm run test:rls` remain pending until `server/.env` is configured with a Supabase project.
 
+### Phase 3: Express API and Authentication (Completed)
+- Separated Express app factory (`server/src/app.ts`) from HTTP entrypoint (`server/src/index.ts`) with graceful `SIGTERM`/`SIGINT` shutdown.
+- Added Helmet security headers, strict `ALLOWED_ORIGINS` CORS policy, `X-Request-Id` context, Pino structured logging with `[REDACTED]` secret scrubbing, and a unified `{ error: { code, message, requestId, details? } }` format.
+- Implemented Supabase Bearer JWT verification (`auth.getUser`) + authoritative `profiles.role` guard, per-user `express-rate-limit` (`429`), UTC daily question quota (`DAILY_QUESTION_LIMIT`), Zod v4 request validation (`400`), and strict separation of user-scoped RLS client vs. secret-key admin client.
+- Built all `/api/v1` endpoints (`health`, `openapi.json`, `me`, `chat` SSE stream controller, `conversations`, `messages/:id/feedback`, `chunks/:id`, `logs/analyze`, and admin `documents`/`ingestion-jobs`/`evaluation` + formula-safe CSV export) plus `docs/openapi.yaml`.
+- Verified with Vitest + Supertest (`tests/api.test.ts`, `tests/env.test.ts`, `tests/health.test.ts`, `tests/migrations.test.ts`). *(Supertest API tests use an in-memory `SupabaseClientFactory` stub; live Supabase HTTP integration awaits `server/.env`.)*
+
 ---
 
 ## Upcoming Phases
 
 | Phase | Name | Target Window | Status |
 | :--- | :--- | :--- | :--- |
-| Phase 2 | Database and Security Rules | Jan 2027 | Pending live `npm run test:rls` verification |
+| Phase 2 | Database and Security Rules | Jan 2027 | SQL/audits done; live `npm run test:rls` pending `server/.env` |
+| Phase 3 | Express API and Authentication | Jan 2027 | Completed (offline Supertest suite green) |
+| Phase 4 | Document Ingestion | Feb 2027 | Pending |
 | Phase 3 | Express API and Authentication | Jan 2027 | Pending |
 | Phase 4 | Document Ingestion | Feb 2027 | Pending |
 | Phase 5 | Retrieval | Feb 2027 | Pending |

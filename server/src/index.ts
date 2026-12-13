@@ -1,9 +1,40 @@
 import { createApp } from './app.js';
 import { loadEnv } from './config/env.js';
+import { createLogger } from './utils/logger.js';
 
 const env = loadEnv();
-const app = createApp();
+const logger = createLogger();
+const app = createApp({ env, logger });
 
-app.listen(env.PORT, '0.0.0.0', () => {
-  console.log(`InfraAssist API listening on 0.0.0.0:${env.PORT} (${env.NODE_ENV})`);
+const server = app.listen(env.PORT, '0.0.0.0', () => {
+  logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'InfraAssist API listening');
 });
+
+let shuttingDown = false;
+
+function gracefulShutdown(signal: string): void {
+  if (shuttingDown) {
+    return;
+  }
+  shuttingDown = true;
+  logger.info({ signal }, 'shutdown signal received, closing HTTP server');
+
+  const forceExitTimer = setTimeout(() => {
+    logger.error('graceful shutdown timed out, forcing exit');
+    process.exit(1);
+  }, 10_000);
+  forceExitTimer.unref();
+
+  server.close((err) => {
+    clearTimeout(forceExitTimer);
+    if (err) {
+      logger.error({ err }, 'error while closing HTTP server');
+      process.exit(1);
+    }
+    logger.info('HTTP server closed cleanly');
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', () => gracefulShutdown('SIGTERM'));
+process.on('SIGINT', () => gracefulShutdown('SIGINT'));

@@ -10,7 +10,13 @@ export default tseslint.config(
   js.configs.recommended,
   ...tseslint.configs.recommended,
   {
-    files: ['src/**/*.ts', 'tests/**/*.ts', 'vitest.config.ts'],
+    files: [
+      'src/**/*.ts',
+      'tests/**/*.ts',
+      'scripts/**/*.ts',
+      'vitest.config.ts',
+      'vitest.rls.config.ts',
+    ],
     languageOptions: {
       parserOptions: {
         project: './tsconfig.typecheck.json',
