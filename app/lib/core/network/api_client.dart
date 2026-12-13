@@ -7,6 +7,7 @@ import 'package:infra_assist/core/config/app_config.dart';
 import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/models/evaluation_models.dart';
+import 'package:infra_assist/core/models/log_models.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/core/network/web_fetch_adapter.dart';
 
@@ -187,6 +188,27 @@ abstract class InfraApiClient {
   Future<String> exportEvalRunCsv(String runId);
 
   Future<String> exportEvalSummaryCsv();
+
+  Future<LogAnalyzeResult> uploadLogFile({
+    required PickedDocFile file,
+    String? productFilter,
+    String? versionFilter,
+  });
+
+  Future<LogAnalyzeResult> analyzeLogText({
+    required String filename,
+    required String content,
+    String? productFilter,
+    String? versionFilter,
+  });
+
+  Future<LogTroubleshootResult> troubleshootApprovedLog({
+    required String filename,
+    required String approvedRedactedText,
+    String? userQuestion,
+    String? productFilter,
+    String? versionFilter,
+  });
 
   Stream<SseEvent> streamChat({
     required String question,
@@ -1164,6 +1186,105 @@ class DioInfraApiClient implements InfraApiClient {
         options: Options(responseType: ResponseType.plain),
       );
       return res.data ?? '';
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<LogAnalyzeResult> uploadLogFile({
+    required PickedDocFile file,
+    String? productFilter,
+    String? versionFilter,
+  }) async {
+    try {
+      final formData = FormData.fromMap(<String, dynamic>{
+        'file': MultipartFile.fromBytes(file.bytes, filename: file.name),
+        if (productFilter != null && productFilter.trim().isNotEmpty)
+          'productFilter': productFilter.trim(),
+        if (versionFilter != null && versionFilter.trim().isNotEmpty)
+          'versionFilter': versionFilter.trim(),
+      });
+      final res = await _dio.post<dynamic>('/logs/upload', data: formData);
+      final map = await _requireJsonMap(res);
+      final raw = map['analysis'];
+      if (raw is Map<String, dynamic>) {
+        return LogAnalyzeResult.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Log upload response missing redacted analysis payload.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<LogAnalyzeResult> analyzeLogText({
+    required String filename,
+    required String content,
+    String? productFilter,
+    String? versionFilter,
+  }) async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/logs/analyze',
+        data: <String, dynamic>{
+          'filename': filename.trim(),
+          'content': content,
+          if (productFilter != null && productFilter.trim().isNotEmpty)
+            'productFilter': productFilter.trim(),
+          if (versionFilter != null && versionFilter.trim().isNotEmpty)
+            'versionFilter': versionFilter.trim(),
+        },
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['analysis'];
+      if (raw is Map<String, dynamic>) {
+        return LogAnalyzeResult.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Log analysis response missing redacted payload.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<LogTroubleshootResult> troubleshootApprovedLog({
+    required String filename,
+    required String approvedRedactedText,
+    String? userQuestion,
+    String? productFilter,
+    String? versionFilter,
+  }) async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/logs/troubleshoot',
+        data: <String, dynamic>{
+          'filename': filename.trim(),
+          'approvedRedactedText': approvedRedactedText,
+          if (userQuestion != null && userQuestion.trim().isNotEmpty)
+            'userQuestion': userQuestion.trim(),
+          if (productFilter != null && productFilter.trim().isNotEmpty)
+            'productFilter': productFilter.trim(),
+          if (versionFilter != null && versionFilter.trim().isNotEmpty)
+            'versionFilter': versionFilter.trim(),
+        },
+        options: Options(receiveTimeout: const Duration(minutes: 2)),
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['troubleshooting'];
+      if (raw is Map<String, dynamic>) {
+        return LogTroubleshootResult.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Log troubleshooting response missing payload.',
+      );
     } on DioException catch (e) {
       throw _mapDioException(e);
     }

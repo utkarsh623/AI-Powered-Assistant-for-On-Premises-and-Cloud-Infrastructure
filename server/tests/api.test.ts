@@ -11,6 +11,7 @@ import { openApiSpec } from '../src/config/openapi.js';
 import type { AnswerProvider } from '../src/rag/llm.js';
 import type { RetrieverLike } from '../src/services/groundedChat.js';
 import { type ChatResponder, UnconfiguredChatResponder } from '../src/services/chat.js';
+import { UnconfiguredLogAnalyzerService } from '../src/services/logs.js';
 import type { SupabaseClientFactory } from '../src/services/supabase.js';
 import { createLogger } from '../src/utils/logger.js';
 
@@ -729,6 +730,7 @@ describe('Phase 3 Express API and Authentication', () => {
       env: baseEnv,
       supabaseFactory: factory,
       chatResponder: new UnconfiguredChatResponder(),
+      logAnalyzer: new UnconfiguredLogAnalyzerService(),
     });
     const unconfiguredChat = await request(unconfiguredApp)
       .post('/api/v1/chat')

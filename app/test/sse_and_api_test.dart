@@ -550,5 +550,121 @@ void main() {
         expect(kEvalFailureLabels, contains('missing_source'));
       },
     );
+
+    test(
+      'uploads synthetic log file, inspects redacted signals, and approves troubleshooting',
+      () async {
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080/api/v1'));
+        dio.httpClientAdapter = _MockDioAdapter((options, _, _) async {
+          if (options.path == '/logs/upload') {
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'analysis': <String, dynamic>{
+                  'filename': 'synthetic.log',
+                  'redactedText': 'ERROR Event ID 1014 [REDACTED_HOST]',
+                  'extractedSignals': <String, dynamic>{
+                    'timestamps': <String>['2026-12-13T10:14:05Z'],
+                    'levels': <String>['ERROR'],
+                    'errorCodes': <String>['0x80090322'],
+                    'eventIds': <String>['1014'],
+                    'nearbyLines': <String>[
+                      'L1: ERROR Event ID 1014 [REDACTED_HOST]',
+                    ],
+                    'totalLines': 1,
+                  },
+                  'redactionCount': 2,
+                  'redactionBreakdown': <String, dynamic>{
+                    'passwords': 0,
+                    'keysAndTokens': 0,
+                    'emails': 0,
+                    'ips': 1,
+                    'hostnames': 1,
+                  },
+                  'suggestedQuery': 'Check Event ID 1014',
+                  'rawDeleted': true,
+                  'externalCallMade': false,
+                },
+              }),
+              200,
+              headers: <String, List<String>>{
+                'content-type': <String>['application/json'],
+              },
+            );
+          }
+
+          if (options.path == '/logs/troubleshoot') {
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'troubleshooting': <String, dynamic>{
+                  'filename': 'synthetic.log',
+                  'sanitizedLogUsed': 'ERROR Event ID 1014 [REDACTED_HOST]',
+                  'status': 'answered',
+                  'answer': '## Summary\nCheck DNS server port 53 [S1].',
+                  'citations': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'citationLabel': 'S1',
+                      'chunkId': 'ch-dns-1',
+                      'documentId': 'doc-dns-1',
+                      'documentTitle': 'DNS Client Resolution Timeouts',
+                      'product': 'Windows Server',
+                      'version': '2022',
+                      'headingPath': 'Timeouts',
+                      'content': 'Check UDP/TCP port 53.',
+                      'rank': 1,
+                      'score': 0.9,
+                    },
+                  ],
+                  'citationsVerified': true,
+                  'extractedSignals': <String, dynamic>{
+                    'timestamps': <String>[],
+                    'levels': <String>['ERROR'],
+                    'errorCodes': <String>[],
+                    'eventIds': <String>['1014'],
+                    'nearbyLines': <String>[],
+                    'totalLines': 1,
+                  },
+                  'additionalRedactionCount': 0,
+                  'rawDeleted': true,
+                  'externalCallMade': true,
+                },
+              }),
+              200,
+              headers: <String, List<String>>{
+                'content-type': <String>['application/json'],
+              },
+            );
+          }
+
+          throw StateError('Unexpected path ${options.path}');
+        });
+
+        final client = DioInfraApiClient(
+          config: testConfig,
+          readAccessToken: () async => 'jwt-user',
+          dio: dio,
+        );
+
+        final analysis = await client.uploadLogFile(
+          file: PickedDocFile(
+            name: 'synthetic.log',
+            bytes: Uint8List.fromList(
+              utf8.encode('ERROR 10.0.0.1 dc01.corp.com'),
+            ),
+            sizeBytes: 28,
+          ),
+        );
+        expect(analysis.rawDeleted, isTrue);
+        expect(analysis.externalCallMade, isFalse);
+        expect(analysis.extractedSignals.eventIds, contains('1014'));
+
+        final result = await client.troubleshootApprovedLog(
+          filename: analysis.filename,
+          approvedRedactedText: analysis.redactedText,
+        );
+        expect(result.status, 'answered');
+        expect(result.citationsVerified, isTrue);
+        expect(result.citations, hasLength(1));
+      },
+    );
   });
 }

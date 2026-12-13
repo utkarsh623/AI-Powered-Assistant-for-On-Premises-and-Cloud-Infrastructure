@@ -16,6 +16,7 @@ import 'package:infra_assist/features/auth/splash_screen.dart';
 import 'package:infra_assist/features/chat/chat_screen.dart';
 import 'package:infra_assist/features/evaluation/evaluation_screen.dart';
 import 'package:infra_assist/features/history/history_screen.dart';
+import 'package:infra_assist/features/logs/logs_screen.dart';
 import 'package:infra_assist/features/sources/source_detail_screen.dart';
 
 class _RouterRefreshNotifier extends ChangeNotifier {
@@ -117,6 +118,10 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           GoRoute(
             path: '/history',
             builder: (context, state) => const HistoryScreen(),
+          ),
+          GoRoute(
+            path: '/logs',
+            builder: (context, state) => const LogsScreen(),
           ),
           GoRoute(
             path: '/admin',

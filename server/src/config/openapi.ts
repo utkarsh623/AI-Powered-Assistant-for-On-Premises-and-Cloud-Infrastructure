@@ -172,6 +172,17 @@ export const openApiSpec = {
           versionFilter: { type: 'string' },
         },
       },
+      TroubleshootLogsRequest: {
+        type: 'object',
+        required: ['filename', 'approvedRedactedText'],
+        properties: {
+          filename: { type: 'string', pattern: '\\.(log|txt)$' },
+          approvedRedactedText: { type: 'string', minLength: 1, maxLength: 200000 },
+          userQuestion: { type: 'string', maxLength: 1000 },
+          productFilter: { type: 'string' },
+          versionFilter: { type: 'string' },
+        },
+      },
       ImportUrlDocumentRequest: {
         type: 'object',
         required: ['sourceUrl', 'product'],
@@ -724,7 +735,7 @@ export const openApiSpec = {
     },
     '/logs/analyze': {
       post: {
-        summary: 'Analyze and redact synthetic log snippet (Phase 10)',
+        summary: 'Extract signals and redact secrets from synthetic log text locally (Phase 10)',
         tags: ['Logs'],
         security: [{ bearerAuth: [] }],
         requestBody: {
@@ -734,10 +745,61 @@ export const openApiSpec = {
           },
         },
         responses: {
-          '200': { description: 'Redacted log analysis' },
+          '200': {
+            description: 'Redacted log preview and extracted signals (no external AI calls)',
+          },
           '400': { description: 'Validation error' },
           '401': { description: 'Unauthorized' },
-          '501': { description: 'Feature enabled in Phase 10' },
+        },
+      },
+    },
+    '/logs/upload': {
+      post: {
+        summary:
+          'Upload small .log/.txt file for local redaction and immediate raw discard (Phase 10)',
+        tags: ['Logs'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['file'],
+                properties: {
+                  file: { type: 'string', format: 'binary' },
+                  productFilter: { type: 'string' },
+                  versionFilter: { type: 'string' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Redacted log preview; raw upload discarded' },
+          '400': { description: 'Invalid or binary file rejected' },
+          '401': { description: 'Unauthorized' },
+        },
+      },
+    },
+    '/logs/troubleshoot': {
+      post: {
+        summary: 'Troubleshoot explicitly user-approved redacted log with Grounded RAG (Phase 10)',
+        tags: ['Logs'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/TroubleshootLogsRequest' },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Grounded troubleshooting answer and verified citations' },
+          '400': { description: 'Validation error' },
+          '401': { description: 'Unauthorized' },
+          '429': { description: 'Rate limit or daily quota exceeded' },
         },
       },
     },

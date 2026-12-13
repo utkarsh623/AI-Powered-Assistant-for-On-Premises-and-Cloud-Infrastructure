@@ -11,7 +11,7 @@ import { type EmbeddingProvider, GeminiEmbeddingProvider } from './rag/embedding
 import { type AnswerProvider, GeminiAnswerProvider } from './rag/llm.js';
 import { type ChatResponder } from './services/chat.js';
 import { GroundedChatResponder, type RetrieverLike } from './services/groundedChat.js';
-import { type LogAnalyzerService, UnconfiguredLogAnalyzerService } from './services/logs.js';
+import { type LogAnalyzerService, SanitizingLogAnalyzerService } from './services/logs.js';
 import { createSupabaseClientFactory, type SupabaseClientFactory } from './services/supabase.js';
 import { AppError } from './utils/errors.js';
 import { createLogger } from './utils/logger.js';
@@ -45,7 +45,14 @@ export function createApp(deps: AppDependencies): Express {
       answerProvider,
       ...(deps.retriever !== undefined ? { retriever: deps.retriever } : {}),
     });
-  const logAnalyzer = deps.logAnalyzer ?? new UnconfiguredLogAnalyzerService();
+  const logAnalyzer =
+    deps.logAnalyzer ??
+    new SanitizingLogAnalyzerService({
+      env,
+      embedder,
+      answerProvider,
+      ...(deps.retriever !== undefined ? { retriever: deps.retriever } : {}),
+    });
 
   const apiRateLimit: RateLimitConfig = deps.rateLimits?.api ?? {
     windowMs: 60_000,

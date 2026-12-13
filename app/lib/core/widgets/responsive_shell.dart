@@ -49,6 +49,11 @@ class ResponsiveShell extends ConsumerWidget {
         label: 'History',
         icon: Icons.history_rounded,
       ),
+      const _NavTarget(
+        path: '/logs',
+        label: 'Logs',
+        icon: Icons.manage_search_rounded,
+      ),
       if (authState.isAdmin) ...[
         const _NavTarget(
           path: '/admin',

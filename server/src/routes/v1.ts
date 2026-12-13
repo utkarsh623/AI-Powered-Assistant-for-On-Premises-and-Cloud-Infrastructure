@@ -16,6 +16,7 @@ import { createAdminFeedbackController, submitMessageFeedback } from '../control
 import { createHealthController } from '../controllers/health.js';
 import { createLogsController } from '../controllers/logs.js';
 import { createMeController } from '../controllers/me.js';
+import { MAX_LOG_FILE_BYTES } from '../logs/validation.js';
 import { createRequireAuth, requireRole } from '../middleware/auth.js';
 import { createPerUserRateLimiter, type RateLimitConfig } from '../middleware/rateLimit.js';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
@@ -38,10 +39,12 @@ import {
   listEvalQuestionsQuerySchema,
   listFeedbackQuerySchema,
   listIngestionJobsQuerySchema,
+  troubleshootLogsSchema,
   updateConversationSchema,
   updateDocumentSchema,
   updateEvalResultSchema,
   uploadDocumentFieldsSchema,
+  uploadLogFieldsSchema,
 } from '../schemas/api.js';
 import type { ChatResponder } from '../services/chat.js';
 import type { RetrieverLike } from '../services/groundedChat.js';
@@ -75,6 +78,13 @@ export function createV1Router(deps: V1RouterDependencies): Router {
       files: 1,
     },
   });
+  const logUpload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: MAX_LOG_FILE_BYTES,
+      files: 1,
+    },
+  });
 
   const healthController = createHealthController();
   const meController = createMeController(deps.env);
@@ -86,7 +96,7 @@ export function createV1Router(deps: V1RouterDependencies): Router {
     ...(deps.retriever !== undefined ? { retriever: deps.retriever } : {}),
   });
   const adminFeedback = createAdminFeedbackController(deps.supabaseFactory);
-  const logsController = createLogsController(deps.logAnalyzer);
+  const logsController = createLogsController(deps.env, deps.logAnalyzer);
 
   // Public routes
   router.get('/health', healthController);
@@ -124,7 +134,25 @@ export function createV1Router(deps: V1RouterDependencies): Router {
 
   router.get('/chunks/:id', validateParams(idParamSchema), getChunkById);
 
-  router.post('/logs/analyze', chatRateLimiter, validateBody(analyzeLogsSchema), logsController);
+  router.post(
+    '/logs/analyze',
+    chatRateLimiter,
+    validateBody(analyzeLogsSchema),
+    logsController.analyze
+  );
+  router.post(
+    '/logs/upload',
+    chatRateLimiter,
+    logUpload.single('file'),
+    validateBody(uploadLogFieldsSchema),
+    logsController.upload
+  );
+  router.post(
+    '/logs/troubleshoot',
+    chatRateLimiter,
+    validateBody(troubleshootLogsSchema),
+    logsController.troubleshoot
+  );
 
   // Admin routes (role guard + secret-key admin client)
   const adminRouter = Router();

@@ -10,6 +10,7 @@ import 'package:infra_assist/core/config/app_config.dart';
 import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/models/evaluation_models.dart';
+import 'package:infra_assist/core/models/log_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/features/admin/admin_controller.dart';
@@ -467,6 +468,30 @@ class _AdminFakeApiClient implements InfraApiClient {
 
   @override
   Future<String> exportEvalSummaryCsv() async => '';
+
+  @override
+  Future<LogAnalyzeResult> uploadLogFile({
+    required PickedDocFile file,
+    String? productFilter,
+    String? versionFilter,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<LogAnalyzeResult> analyzeLogText({
+    required String filename,
+    required String content,
+    String? productFilter,
+    String? versionFilter,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<LogTroubleshootResult> troubleshootApprovedLog({
+    required String filename,
+    required String approvedRedactedText,
+    String? userQuestion,
+    String? productFilter,
+    String? versionFilter,
+  }) => throw UnimplementedError();
 
   @override
   Future<List<ConversationSummary>> listConversations({

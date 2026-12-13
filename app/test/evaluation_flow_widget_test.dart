@@ -9,6 +9,7 @@ import 'package:infra_assist/core/config/app_config.dart';
 import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/models/evaluation_models.dart';
+import 'package:infra_assist/core/models/log_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
@@ -362,6 +363,30 @@ class _EvalFakeApiClient implements InfraApiClient {
   Future<String> exportEvalSummaryCsv() async =>
       'run_id,run_name,mode,hit_rate_at_k,human_correctness_avg,ai_judge_correctness_avg\r\n'
       'run-hybrid,Test Hybrid RAG,hybrid,0.9,1.50,1.00';
+
+  @override
+  Future<LogAnalyzeResult> uploadLogFile({
+    required PickedDocFile file,
+    String? productFilter,
+    String? versionFilter,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<LogAnalyzeResult> analyzeLogText({
+    required String filename,
+    required String content,
+    String? productFilter,
+    String? versionFilter,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<LogTroubleshootResult> troubleshootApprovedLog({
+    required String filename,
+    required String approvedRedactedText,
+    String? userQuestion,
+    String? productFilter,
+    String? versionFilter,
+  }) => throw UnimplementedError();
 
   @override
   Future<List<ConversationSummary>> listConversations({

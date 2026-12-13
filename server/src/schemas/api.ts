@@ -157,3 +157,21 @@ export const analyzeLogsSchema = z.object({
   productFilter: z.string().trim().min(1).max(100).optional(),
   versionFilter: z.string().trim().min(1).max(100).optional(),
 });
+
+export const uploadLogFieldsSchema = z.object({
+  productFilter: z.string().trim().min(1).max(100).optional(),
+  versionFilter: z.string().trim().min(1).max(100).optional(),
+});
+
+export const troubleshootLogsSchema = z.object({
+  filename: z
+    .string()
+    .trim()
+    .min(1)
+    .max(255)
+    .regex(/\.(log|txt)$/i, 'Only .log and .txt filenames are supported'),
+  approvedRedactedText: z.string().min(1).max(200000),
+  userQuestion: z.string().trim().max(1000).optional(),
+  productFilter: z.string().trim().min(1).max(100).optional(),
+  versionFilter: z.string().trim().min(1).max(100).optional(),
+});
