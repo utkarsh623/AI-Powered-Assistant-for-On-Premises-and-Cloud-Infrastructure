@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infra_assist/core/config/app_config.dart';
+import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
@@ -176,6 +177,219 @@ void main() {
           'Service temporarily unavailable',
           ApiFailureKind.serverWakingUp,
         );
+      },
+    );
+
+    test(
+      'uploads multipart document with progress callback and parses outcome',
+      () async {
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080/api/v1'));
+        String? capturedContentType;
+        var bodyBytesRead = 0;
+
+        dio.httpClientAdapter = _MockDioAdapter((
+          options,
+          requestStream,
+          _,
+        ) async {
+          expect(options.path, '/admin/documents/upload');
+          expect(options.method, 'POST');
+          capturedContentType = options.contentType;
+          if (requestStream != null) {
+            await for (final chunk in requestStream) {
+              bodyBytesRead += chunk.length;
+            }
+          }
+          return ResponseBody.fromString(
+            jsonEncode(<String, dynamic>{
+              'ingestion': <String, dynamic>{
+                'action': 'indexed',
+                'documentId': 'doc-42',
+                'jobId': 'job-42',
+                'title': 'WinRM TLS Guide',
+                'docType': 'markdown',
+                'chunkCount': 4,
+                'totalTokens': 910,
+              },
+            }),
+            201,
+            headers: <String, List<String>>{
+              'content-type': <String>['application/json'],
+            },
+          );
+        });
+
+        final client = DioInfraApiClient(
+          config: testConfig,
+          readAccessToken: () async => 'jwt-admin',
+          dio: dio,
+        );
+
+        final progressSteps = <double>[];
+        final outcome = await client.uploadAdminDocument(
+          file: PickedDocFile(
+            name: 'winrm.md',
+            bytes: Uint8List.fromList(utf8.encode('# WinRM\nEnable listener.')),
+            sizeBytes: 25,
+          ),
+          product: 'Windows Server',
+          version: '2022',
+          forceReindex: false,
+          onSendProgress: (sent, total) {
+            if (total > 0) {
+              progressSteps.add(sent / total);
+            }
+          },
+        );
+
+        expect(capturedContentType, contains('multipart/form-data'));
+        expect(bodyBytesRead, greaterThan(25));
+        expect(outcome.documentId, 'doc-42');
+        expect(outcome.chunkCount, 4);
+        expect(outcome.totalTokens, 910);
+      },
+    );
+
+    test(
+      'patches document metadata with nullable sourceUrl and parses coverage & feedback',
+      () async {
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080/api/v1'));
+        dio.httpClientAdapter = _MockDioAdapter((
+          options,
+          requestStream,
+          _,
+        ) async {
+          if (options.path == '/admin/documents/doc-1' &&
+              options.method == 'PATCH') {
+            final bodyText = requestStream == null
+                ? ''
+                : utf8.decode(
+                    await requestStream.expand((chunk) => chunk).toList(),
+                  );
+            final decoded = jsonDecode(bodyText) as Map<String, dynamic>;
+            expect(decoded.containsKey('sourceUrl'), isTrue);
+            expect(decoded['sourceUrl'], isNull);
+            expect(decoded['title'], 'Updated Guide');
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'document': <String, dynamic>{
+                  'id': 'doc-1',
+                  'title': 'Updated Guide',
+                  'source_url': null,
+                  'product': 'Azure',
+                  'version': 'current',
+                  'doc_type': 'pdf',
+                  'status': 'ready',
+                  'content_hash': 'abcd1234',
+                },
+              }),
+              200,
+              headers: <String, List<String>>{
+                'content-type': <String>['application/json'],
+              },
+            );
+          }
+
+          if (options.path == '/admin/coverage') {
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'coverage': <String, dynamic>{
+                  'totals': <String, dynamic>{
+                    'documents': 2,
+                    'readyDocuments': 1,
+                    'pendingDocuments': 0,
+                    'failedDocuments': 1,
+                    'chunks': 14,
+                    'totalTokens': 3200,
+                  },
+                  'byDocType': <String, dynamic>{'pdf': 1, 'html': 1},
+                  'byProduct': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'product': 'Windows Server',
+                      'version': '2022',
+                      'documentCount': 2,
+                      'readyCount': 1,
+                      'chunkCount': 14,
+                      'tokenCount': 3200,
+                    },
+                  ],
+                  'scenarioChecks': <Map<String, dynamic>>[
+                    <String, dynamic>{
+                      'scenario': 'DNS resolution failure',
+                      'matchedProducts': <String>['Windows Server'],
+                      'readyDocuments': 1,
+                      'readyChunks': 14,
+                      'covered': true,
+                    },
+                  ],
+                },
+              }),
+              200,
+              headers: <String, List<String>>{
+                'content-type': <String>['application/json'],
+              },
+            );
+          }
+
+          if (options.path == '/admin/feedback') {
+            expect(options.queryParameters['rating'], -1);
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'feedback': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'fb-1',
+                    'message_id': 'msg-1',
+                    'user_id': 'user-1',
+                    'rating': -1,
+                    'comment': 'Missing port 53 TCP check.',
+                    'created_at': '2026-12-13T12:00:00Z',
+                    'messages': <String, dynamic>{
+                      'id': 'msg-1',
+                      'mode': 'rag',
+                      'status': 'answered',
+                      'content': 'Check UDP 53 first.',
+                      'model': 'gemini-3.8-flash',
+                      'citations_verified': true,
+                    },
+                  },
+                ],
+              }),
+              200,
+              headers: <String, List<String>>{
+                'content-type': <String>['application/json'],
+              },
+            );
+          }
+
+          throw StateError('Unexpected path ${options.path}');
+        });
+
+        final client = DioInfraApiClient(
+          config: testConfig,
+          readAccessToken: () async => 'jwt-admin',
+          dio: dio,
+        );
+
+        final updated = await client.updateAdminDocument(
+          documentId: 'doc-1',
+          title: 'Updated Guide',
+          product: 'Azure',
+          version: 'current',
+          clearSourceUrl: true,
+        );
+        expect(updated.title, 'Updated Guide');
+        expect(updated.sourceUrl, isNull);
+
+        final coverage = await client.fetchAdminCoverage();
+        expect(coverage.totals.documents, 2);
+        expect(coverage.totals.chunks, 14);
+        expect(coverage.scenarioChecks.first.covered, isTrue);
+
+        final feedback = await client.listAdminFeedback(rating: -1);
+        expect(feedback, hasLength(1));
+        expect(feedback.first.rating, -1);
+        expect(feedback.first.comment, 'Missing port 53 TCP check.');
+        expect(feedback.first.citationsVerified, isTrue);
       },
     );
   });

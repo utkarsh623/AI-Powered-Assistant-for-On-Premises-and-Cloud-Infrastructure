@@ -28,6 +28,15 @@ export const feedbackRequestSchema = z.object({
   comment: z.string().trim().max(1000).optional(),
 });
 
+export const listFeedbackQuerySchema = z.object({
+  rating: z.coerce
+    .number()
+    .int()
+    .refine((v) => v === -1 || v === 1, 'rating filter must be -1 or 1')
+    .optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
 export const listDocumentsQuerySchema = z.object({
   status: z.enum(['pending', 'processing', 'ready', 'failed']).optional(),
   product: z.string().trim().min(1).max(100).optional(),

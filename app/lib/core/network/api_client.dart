@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:dio/dio.dart';
 
 import 'package:infra_assist/core/config/app_config.dart';
+import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/core/network/web_fetch_adapter.dart';
@@ -79,6 +80,68 @@ abstract class InfraApiClient {
   });
 
   Future<ChunkDetail> fetchChunkDetail(String chunkId);
+
+  Future<List<AdminDocumentItem>> listAdminDocuments({
+    String? status,
+    String? product,
+    int limit = 50,
+  });
+
+  Future<IngestionOutcome> uploadAdminDocument({
+    required PickedDocFile file,
+    required String product,
+    required String version,
+    String? title,
+    String? sourceUrl,
+    bool forceReindex = false,
+    int? targetTokens,
+    int? overlapTokens,
+    void Function(int sentBytes, int totalBytes)? onSendProgress,
+  });
+
+  Future<IngestionOutcome> importAdminDocumentUrl({
+    required String sourceUrl,
+    required String product,
+    required String version,
+    String? title,
+    bool forceReindex = false,
+    int? targetTokens,
+    int? overlapTokens,
+  });
+
+  Future<AdminDocumentItem> updateAdminDocument({
+    required String documentId,
+    String? title,
+    String? sourceUrl,
+    bool clearSourceUrl = false,
+    String? product,
+    String? version,
+  });
+
+  Future<void> deleteAdminDocument(String documentId);
+
+  Future<IngestionOutcome?> reindexAdminDocument(String documentId);
+
+  Future<DocumentChunksResponse> listAdminDocumentChunks({
+    required String documentId,
+    int limit = 50,
+    int offset = 0,
+  });
+
+  Future<List<IngestionJobItem>> listAdminIngestionJobs({
+    String? documentId,
+    String? status,
+    int limit = 50,
+  });
+
+  Future<IngestionOutcome> resumeAdminIngestionJob(String jobId);
+
+  Future<CoverageReportData> fetchAdminCoverage();
+
+  Future<List<AdminFeedbackItem>> listAdminFeedback({
+    int? rating,
+    int limit = 50,
+  });
 
   Stream<SseEvent> streamChat({
     required String question,
@@ -521,6 +584,289 @@ class DioInfraApiClient implements InfraApiClient {
       await for (final evt in SseStreamParser.transform(responseBody.stream)) {
         yield evt;
       }
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<List<AdminDocumentItem>> listAdminDocuments({
+    String? status,
+    String? product,
+    int limit = 50,
+  }) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/admin/documents',
+        queryParameters: <String, dynamic>{
+          'limit': limit,
+          if (status != null && status.isNotEmpty) 'status': status,
+          if (product != null && product.isNotEmpty) 'product': product,
+        },
+      );
+      final map = await _requireJsonMap(res);
+      final rawList = (map['documents'] as List<dynamic>?) ?? const [];
+      return rawList
+          .whereType<Map<String, dynamic>>()
+          .map(AdminDocumentItem.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<IngestionOutcome> uploadAdminDocument({
+    required PickedDocFile file,
+    required String product,
+    required String version,
+    String? title,
+    String? sourceUrl,
+    bool forceReindex = false,
+    int? targetTokens,
+    int? overlapTokens,
+    void Function(int sentBytes, int totalBytes)? onSendProgress,
+  }) async {
+    try {
+      final fields = <String, dynamic>{
+        'file': MultipartFile.fromBytes(file.bytes, filename: file.name),
+        'product': product.trim(),
+        'version': version.trim().isEmpty ? 'unversioned' : version.trim(),
+        if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+        if (sourceUrl != null && sourceUrl.trim().isNotEmpty)
+          'sourceUrl': sourceUrl.trim(),
+        if (forceReindex) 'forceReindex': 'true',
+        if (targetTokens != null) 'targetTokens': targetTokens.toString(),
+        if (overlapTokens != null) 'overlapTokens': overlapTokens.toString(),
+      };
+      final formData = FormData.fromMap(fields);
+      final res = await _dio.post<dynamic>(
+        '/admin/documents/upload',
+        data: formData,
+        onSendProgress: onSendProgress,
+        options: Options(
+          sendTimeout: const Duration(minutes: 2),
+          receiveTimeout: const Duration(minutes: 5),
+        ),
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['ingestion'];
+      if (raw is Map<String, dynamic>) {
+        return IngestionOutcome.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Upload response missing ingestion summary.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<IngestionOutcome> importAdminDocumentUrl({
+    required String sourceUrl,
+    required String product,
+    required String version,
+    String? title,
+    bool forceReindex = false,
+    int? targetTokens,
+    int? overlapTokens,
+  }) async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/admin/documents/import-url',
+        data: <String, dynamic>{
+          'sourceUrl': sourceUrl.trim(),
+          'product': product.trim(),
+          'version': version.trim().isEmpty ? 'unversioned' : version.trim(),
+          if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+          'forceReindex': forceReindex,
+          'targetTokens': ?targetTokens,
+          'overlapTokens': ?overlapTokens,
+        },
+        options: Options(receiveTimeout: const Duration(minutes: 5)),
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['ingestion'];
+      if (raw is Map<String, dynamic>) {
+        return IngestionOutcome.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'URL import response missing ingestion summary.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<AdminDocumentItem> updateAdminDocument({
+    required String documentId,
+    String? title,
+    String? sourceUrl,
+    bool clearSourceUrl = false,
+    String? product,
+    String? version,
+  }) async {
+    try {
+      final payload = <String, dynamic>{
+        if (title != null && title.trim().isNotEmpty) 'title': title.trim(),
+        if (clearSourceUrl)
+          'sourceUrl': null
+        else if (sourceUrl != null && sourceUrl.trim().isNotEmpty)
+          'sourceUrl': sourceUrl.trim(),
+        if (product != null && product.trim().isNotEmpty)
+          'product': product.trim(),
+        if (version != null && version.trim().isNotEmpty)
+          'version': version.trim(),
+      };
+      final res = await _dio.patch<dynamic>(
+        '/admin/documents/$documentId',
+        data: payload,
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['document'];
+      if (raw is Map<String, dynamic>) {
+        return AdminDocumentItem.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Document update response missing document payload.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<void> deleteAdminDocument(String documentId) async {
+    try {
+      await _dio.delete<dynamic>('/admin/documents/$documentId');
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<IngestionOutcome?> reindexAdminDocument(String documentId) async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/admin/documents/$documentId/reindex',
+        options: Options(receiveTimeout: const Duration(minutes: 5)),
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['ingestion'];
+      if (raw is Map<String, dynamic>) {
+        return IngestionOutcome.fromJson(raw);
+      }
+      return null;
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<DocumentChunksResponse> listAdminDocumentChunks({
+    required String documentId,
+    int limit = 50,
+    int offset = 0,
+  }) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/admin/documents/$documentId/chunks',
+        queryParameters: <String, dynamic>{'limit': limit, 'offset': offset},
+      );
+      final map = await _requireJsonMap(res);
+      return DocumentChunksResponse.fromJson(map);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<List<IngestionJobItem>> listAdminIngestionJobs({
+    String? documentId,
+    String? status,
+    int limit = 50,
+  }) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/admin/ingestion-jobs',
+        queryParameters: <String, dynamic>{
+          'limit': limit,
+          if (documentId != null && documentId.isNotEmpty)
+            'documentId': documentId,
+          if (status != null && status.isNotEmpty) 'status': status,
+        },
+      );
+      final map = await _requireJsonMap(res);
+      final rawList = (map['jobs'] as List<dynamic>?) ?? const [];
+      return rawList
+          .whereType<Map<String, dynamic>>()
+          .map(IngestionJobItem.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<IngestionOutcome> resumeAdminIngestionJob(String jobId) async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/admin/ingestion-jobs/$jobId/resume',
+        options: Options(receiveTimeout: const Duration(minutes: 5)),
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['ingestion'];
+      if (raw is Map<String, dynamic>) {
+        return IngestionOutcome.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Resume job response missing ingestion summary.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<CoverageReportData> fetchAdminCoverage() async {
+    try {
+      final res = await _dio.get<dynamic>('/admin/coverage');
+      final map = await _requireJsonMap(res);
+      final raw = map['coverage'];
+      if (raw is Map<String, dynamic>) {
+        return CoverageReportData.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Coverage response missing payload.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<List<AdminFeedbackItem>> listAdminFeedback({
+    int? rating,
+    int limit = 50,
+  }) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/admin/feedback',
+        queryParameters: <String, dynamic>{'limit': limit, 'rating': ?rating},
+      );
+      final map = await _requireJsonMap(res);
+      final rawList = (map['feedback'] as List<dynamic>?) ?? const [];
+      return rawList
+          .whereType<Map<String, dynamic>>()
+          .map(AdminFeedbackItem.fromJson)
+          .toList();
     } on DioException catch (e) {
       throw _mapDioException(e);
     }

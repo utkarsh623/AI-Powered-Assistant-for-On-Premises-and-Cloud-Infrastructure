@@ -332,6 +332,12 @@ function buildFakeClient(
           eval_scores: store.eval_scores.filter((s) => s.result_id === r.id),
         }));
       }
+      if (table === 'feedback' && op === 'select') {
+        matched = matched.map((r) => ({
+          ...r,
+          messages: store.messages.find((m) => m.id === r.message_id) ?? null,
+        }));
+      }
 
       if (rangeBounds) {
         matched = matched.slice(rangeBounds[0], rangeBounds[1] + 1);
@@ -565,6 +571,11 @@ describe('Phase 3 Express API and Authentication', () => {
       .set('Authorization', 'Bearer token-user-a');
     expect(evalRes.status).toBe(403);
 
+    const feedbackAdminForbidden = await request(app)
+      .get('/api/v1/admin/feedback')
+      .set('Authorization', 'Bearer token-user-a');
+    expect(feedbackAdminForbidden.status).toBe(403);
+
     const llmOnlyRes = await request(app)
       .post('/api/v1/chat')
       .set('Authorization', 'Bearer token-user-a')
@@ -764,6 +775,20 @@ describe('Phase 3 Express API and Authentication', () => {
       .send({ correctness: 2, clarity: 2, notes: 'Accurate and concise' });
     expect(scoreRes.status).toBe(200);
     expect(scoreRes.body.score.is_ai_judge).toBe(false);
+
+    // Admin can review user feedback joined with message summary
+    await request(app)
+      .post(`/api/v1/messages/${IDS.msgA}/feedback`)
+      .set('Authorization', 'Bearer token-user-a')
+      .send({ rating: -1, comment: 'Needed clearer firewall check' });
+
+    const adminFbRes = await request(app)
+      .get('/api/v1/admin/feedback?rating=-1')
+      .set('Authorization', 'Bearer token-admin');
+    expect(adminFbRes.status).toBe(200);
+    expect(adminFbRes.body.feedback).toHaveLength(1);
+    expect(adminFbRes.body.feedback[0].comment).toBe('Needed clearer firewall check');
+    expect(adminFbRes.body.feedback[0].messages).toBeTruthy();
 
     const csvRes = await request(app)
       .get(`/api/v1/admin/evaluation/runs/${IDS.evalRun1}/export`)

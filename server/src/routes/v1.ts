@@ -12,7 +12,7 @@ import {
   listConversations,
   updateConversation,
 } from '../controllers/conversations.js';
-import { submitMessageFeedback } from '../controllers/feedback.js';
+import { createAdminFeedbackController, submitMessageFeedback } from '../controllers/feedback.js';
 import { createHealthController } from '../controllers/health.js';
 import { createLogsController } from '../controllers/logs.js';
 import { createMeController } from '../controllers/me.js';
@@ -34,6 +34,7 @@ import {
   listDocumentChunksQuerySchema,
   listDocumentsQuerySchema,
   listEvalQuestionsQuerySchema,
+  listFeedbackQuerySchema,
   listIngestionJobsQuerySchema,
   updateConversationSchema,
   updateDocumentSchema,
@@ -74,6 +75,7 @@ export function createV1Router(deps: V1RouterDependencies): Router {
   const chatController = createChatController(deps.env, deps.chatResponder);
   const adminDocs = createAdminDocumentsController(deps.env, deps.supabaseFactory, deps.embedder);
   const adminEval = createAdminEvaluationController(deps.env, deps.supabaseFactory);
+  const adminFeedback = createAdminFeedbackController(deps.supabaseFactory);
   const logsController = createLogsController(deps.logAnalyzer);
 
   // Public routes
@@ -160,6 +162,7 @@ export function createV1Router(deps: V1RouterDependencies): Router {
     adminDocs.resumeIngestionJob
   );
   adminRouter.get('/coverage', adminDocs.getCoverage);
+  adminRouter.get('/feedback', validateQuery(listFeedbackQuerySchema), adminFeedback.listFeedback);
 
   adminRouter.get(
     '/evaluation/questions',

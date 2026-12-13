@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infra_assist/core/config/app_config.dart';
+import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
@@ -89,6 +90,81 @@ class _SmokeApiClient implements InfraApiClient {
   @override
   Future<ChunkDetail> fetchChunkDetail(String chunkId) =>
       throw UnimplementedError();
+
+  @override
+  Future<List<AdminDocumentItem>> listAdminDocuments({
+    String? status,
+    String? product,
+    int limit = 50,
+  }) async => const [];
+
+  @override
+  Future<IngestionOutcome> uploadAdminDocument({
+    required PickedDocFile file,
+    required String product,
+    required String version,
+    String? title,
+    String? sourceUrl,
+    bool forceReindex = false,
+    int? targetTokens,
+    int? overlapTokens,
+    void Function(int sentBytes, int totalBytes)? onSendProgress,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<IngestionOutcome> importAdminDocumentUrl({
+    required String sourceUrl,
+    required String product,
+    required String version,
+    String? title,
+    bool forceReindex = false,
+    int? targetTokens,
+    int? overlapTokens,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<AdminDocumentItem> updateAdminDocument({
+    required String documentId,
+    String? title,
+    String? sourceUrl,
+    bool clearSourceUrl = false,
+    String? product,
+    String? version,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<void> deleteAdminDocument(String documentId) async {}
+
+  @override
+  Future<IngestionOutcome?> reindexAdminDocument(String documentId) async =>
+      null;
+
+  @override
+  Future<DocumentChunksResponse> listAdminDocumentChunks({
+    required String documentId,
+    int limit = 50,
+    int offset = 0,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<List<IngestionJobItem>> listAdminIngestionJobs({
+    String? documentId,
+    String? status,
+    int limit = 50,
+  }) async => const [];
+
+  @override
+  Future<IngestionOutcome> resumeAdminIngestionJob(String jobId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<CoverageReportData> fetchAdminCoverage() => throw UnimplementedError();
+
+  @override
+  Future<List<AdminFeedbackItem>> listAdminFeedback({
+    int? rating,
+    int limit = 50,
+  }) async => const [];
 
   @override
   Stream<SseEvent> streamChat({

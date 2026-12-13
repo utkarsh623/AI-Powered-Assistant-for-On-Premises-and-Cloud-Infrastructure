@@ -1,11 +1,17 @@
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
 import { getAuthContext } from '../middleware/auth.js';
-import type { feedbackRequestSchema, idParamSchema } from '../schemas/api.js';
+import type {
+  feedbackRequestSchema,
+  idParamSchema,
+  listFeedbackQuerySchema,
+} from '../schemas/api.js';
+import type { SupabaseClientFactory } from '../services/supabase.js';
 import { mapSupabaseError, notFound } from '../utils/errors.js';
 
 type IdParams = z.infer<typeof idParamSchema>;
 type FeedbackBody = z.infer<typeof feedbackRequestSchema>;
+type ListFeedbackQuery = z.infer<typeof listFeedbackQuerySchema>;
 
 export async function submitMessageFeedback(req: Request, res: Response): Promise<void> {
   const auth = getAuthContext(req);
@@ -44,4 +50,32 @@ export async function submitMessageFeedback(req: Request, res: Response): Promis
   }
 
   res.status(200).json({ feedback });
+}
+
+export function createAdminFeedbackController(supabaseFactory: SupabaseClientFactory) {
+  return {
+    async listFeedback(req: Request, res: Response): Promise<void> {
+      const query = req.validatedQuery as ListFeedbackQuery;
+      const adminClient = supabaseFactory.createAdminClient();
+
+      let dbQuery = adminClient
+        .from('feedback')
+        .select(
+          'id, message_id, user_id, rating, comment, created_at, updated_at, messages(id, conversation_id, mode, status, content, model, citations_verified)'
+        )
+        .order('created_at', { ascending: false })
+        .limit(query.limit);
+
+      if (query.rating !== undefined) {
+        dbQuery = dbQuery.eq('rating', query.rating);
+      }
+
+      const { data, error } = await dbQuery;
+      if (error) {
+        throw mapSupabaseError(error);
+      }
+
+      res.status(200).json({ feedback: data ?? [] });
+    },
+  };
 }

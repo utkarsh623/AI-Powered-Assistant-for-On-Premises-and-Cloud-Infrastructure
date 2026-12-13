@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/widgets/responsive_shell.dart';
 import 'package:infra_assist/features/admin/admin_placeholder_screen.dart';
+import 'package:infra_assist/features/admin/admin_screen.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
 import 'package:infra_assist/features/auth/login_screen.dart';
 import 'package:infra_assist/features/auth/reset_password_screen.dart';
@@ -119,12 +120,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin',
-            builder: (context, state) => const PhasePlaceholderScreen(
-              title: 'Admin Knowledge Sources',
-              phaseLabel: 'Scheduled for Phase 8',
-              description:
-                  'Document upload, URL import, chunk inspection, reindexing, coverage analysis, and feedback review will arrive in Phase 8.',
-            ),
+            builder: (context, state) => const AdminScreen(),
           ),
           GoRoute(
             path: '/evaluation',

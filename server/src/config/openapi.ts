@@ -490,6 +490,31 @@ export const openApiSpec = {
         },
       },
     },
+    '/admin/feedback': {
+      get: {
+        summary: 'List user feedback entries joined with assistant message summaries (Admin)',
+        tags: ['Admin Documents'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          {
+            name: 'rating',
+            in: 'query',
+            required: false,
+            schema: { type: 'integer', enum: [-1, 1] },
+          },
+          {
+            name: 'limit',
+            in: 'query',
+            required: false,
+            schema: { type: 'integer', minimum: 1, maximum: 100, default: 50 },
+          },
+        ],
+        responses: {
+          '200': { description: 'Feedback list' },
+          '403': { description: 'Admin required' },
+        },
+      },
+    },
     '/admin/evaluation/questions': {
       get: {
         summary: 'List evaluation benchmark questions (Admin)',
