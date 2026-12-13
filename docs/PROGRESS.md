@@ -23,13 +23,22 @@
 - Configured GitHub Actions CI (`secret-scan` via pinned Gitleaks `v8.30.1`, `server-ci`, `app-ci`).
 - Verified locally: server (`format:check`, `lint`, `typecheck`, `5/5` Vitest tests, `tsc` build) and app (`dart format`, `flutter analyze`, `3/3` Flutter tests, `flutter build web --no-pub`). *(Local `gitleaks` scan and remote GitHub Actions execution pending GitHub push.)*
 
+### Phase 2: Database and Security Rules (Migrations & Audits Complete; Live Supabase RLS Run Pending Project Credentials)
+- Initialized Supabase config (`supabase/config.jsonc`) and generated three timestamped SQL migrations under `supabase/migrations/`:
+  - `extensions_and_core_tables.sql`: `vector(768)`, `pg_trgm`, `private` schema, all 12 tables, FK/HNSW cosine/GIN FTS/trigram indexes, `handle_new_user()` and `prevent_role_self_promotion()` triggers.
+  - `rls_grants_and_storage.sql`: RLS enabled on all 12 tables, `private.is_admin()` helper, least-privilege explicit `GRANT`s (including column-level `GRANT UPDATE (name)` on `profiles`), private bucket `knowledge-docs`, and admin-only `storage.objects` policies.
+  - `hybrid_search.sql`: `SECURITY INVOKER` Reciprocal Rank Fusion function combining semantic, full-text, and exact-code matches filtered by `product` and `version`.
+- Updated `supabase/seed.sql` to promote the first admin account safely without storing passwords in Git.
+- Added offline SQL migration security audit (`server/tests/migrations.test.ts`) and live RLS isolation test suite (`server/tests/rls.integration.test.ts`, invoked via `npm run test:rls`).
+- Live `supabase db push` and `npm run test:rls` remain pending until `server/.env` is configured with a Supabase project.
+
 ---
 
 ## Upcoming Phases
 
 | Phase | Name | Target Window | Status |
 | :--- | :--- | :--- | :--- |
-| Phase 2 | Database and Security Rules | Jan 2027 | Pending |
+| Phase 2 | Database and Security Rules | Jan 2027 | Pending live `npm run test:rls` verification |
 | Phase 3 | Express API and Authentication | Jan 2027 | Pending |
 | Phase 4 | Document Ingestion | Feb 2027 | Pending |
 | Phase 5 | Retrieval | Feb 2027 | Pending |

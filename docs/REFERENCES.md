@@ -14,6 +14,15 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [subosito/flutter-action](https://github.com/subosito/flutter-action) | ~2.6k | MIT | GitHub Actions Flutter SDK setup (`subosito/flutter-action@v2`). |
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | ~31.8k | MIT | Secret scanning rules (`.gitleaks.toml`) and CI secret-detection binary workflow (`v8.30.1`). |
 
+## Phase 2 Repositories
+
+| Repository | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [supabase/supabase](https://github.com/supabase/supabase) | ~116k | Apache-2.0 | RLS performance patterns (`(select auth.uid())`), private schema helper isolation, Storage RLS rules, and `supabase-js` client isolation. |
+| [pgvector/pgvector](https://github.com/pgvector/pgvector) | ~23k | PostgreSQL License | `vector(768)` column definition and HNSW cosine index (`vector_cosine_ops`). |
+| [supabase/cli](https://github.com/supabase/cli) | ~2.5k | MIT | `supabase init`, `supabase migration new`, and `supabase db push` migration workflow. |
+| [supabase-community/chatgpt-your-files](https://github.com/supabase-community/chatgpt-your-files) | ~900+ | Read-only reference (license unverified in prompt; no code copied) | Conceptual inspiration only for document/chunk storage structure; zero code copied. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

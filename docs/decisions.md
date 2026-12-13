@@ -27,3 +27,15 @@
 - **Context:** `gitleaks/gitleaks-action` enforces a paid `GITLEAKS_LICENSE` key on GitHub organization repositories, whereas the underlying `gitleaks/gitleaks` CLI binary is MIT-licensed.
 - **Decision:** Run the pinned MIT-licensed `gitleaks` CLI release (`v8.30.1`) directly inside `.github/workflows/ci.yml` with `.gitleaks.toml`.
 - **Consequences:** Zero licensing friction across personal or organization repositories while scanning full commit history (`fetch-depth: 0`).
+
+## ADR-005: Unexposed `private` Schema & Column-Level `profiles` Protection
+- **Date:** 2026-12-13
+- **Context:** Exposing `SECURITY DEFINER` helpers in `public` turns them into PostgREST RPC endpoints, and row-level `UPDATE` policies alone do not prevent a user from patching their own `role` column to `'admin'`.
+- **Decision:** Place `handle_new_user()`, `prevent_role_self_promotion()`, and `is_admin()` inside an unexposed `private` schema (`"schemas": ["public", "graphql_public"]`), use column-level `GRANT UPDATE (name)` on `public.profiles`, and enforce a `BEFORE UPDATE` trigger blocking role changes from non-`service_role` sessions.
+- **Consequences:** Client-editable `raw_user_meta_data` can never escalate roles, and self-promotion fails at both the Postgres privilege layer and trigger layer.
+
+## ADR-006: Three-Leg Reciprocal Rank Fusion (`hybrid_search`) with `SECURITY INVOKER`
+- **Date:** 2026-12-13
+- **Context:** Infrastructure queries mix paraphrased descriptions with exact error codes (`0x80070005`), ports (`5985`), and product/version names. Combining cosine distance, `ts_rank_cd`, and trigram similarity directly fails because raw score scales are incompatible.
+- **Decision:** Implement `public.hybrid_search` using `SECURITY INVOKER` (so RLS on `documents` and `chunks` remains active) and fuse semantic (`vector_cosine_ops` HNSW), English FTS (`websearch_to_tsquery` + GIN), and exact/trigram (`pg_trgm` GIN + boundary regex) ranks using Reciprocal Rank Fusion (`rrf_k = 50`).
+- **Consequences:** Single SQL RPC supports hybrid, semantic-only, and keyword-only evaluation modes cleanly by adjusting weights.

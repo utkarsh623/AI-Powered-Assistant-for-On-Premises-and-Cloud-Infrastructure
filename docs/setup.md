@@ -36,3 +36,21 @@ flutter analyze
 flutter test
 flutter build web --no-pub
 ```
+
+## 4. Supabase Migrations & Live RLS Tests (`/supabase` & `/server`)
+Once your free Supabase project is created and `server/.env` is populated with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`:
+
+```powershell
+# Link project and push migrations
+cd "c:\Users\3pm20\OneDrive\Documents\upkar project"
+.\server\node_modules\.bin\supabase.cmd --workdir . link --project-ref <your-project-ref>
+.\server\node_modules\.bin\supabase.cmd --workdir . db push
+
+# Sign up your admin account first, then promote in Supabase SQL Editor using supabase/seed.sql
+
+# Run live RLS isolation and hybrid_search verification tests
+cd server
+npm run test:rls
+```
+
+*(Note: If `supabase db push` encounters a managed ownership error on `storage.objects` policies, run the `storage.objects` policy block directly in the Supabase Dashboard SQL Editor.)*

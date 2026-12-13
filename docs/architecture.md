@@ -8,4 +8,13 @@ InfraAssist separates client presentation, authentication, API orchestration/RAG
 3. **AI Provider Layer (`/server/src/rag`, `/server/src/ingestion`):** Wraps `gemini-embedding-2` (768 dimensions) and `gemini-3.8-flash` behind TypeScript interfaces for testability and model swappability.
 4. **Supabase Data Layer (`/supabase`):** PostgreSQL with `pgvector` (768-dim HNSW cosine), `tsvector` GIN full-text index, `pg_trgm` trigram index, RLS policies, and private Storage buckets.
 
+## Database Schema & Security Model (Phase 2)
+- **Core Tables (12):** `profiles`, `documents`, `chunks`, `ingestion_jobs`, `conversations`, `messages`, `message_citations`, `feedback`, `eval_questions`, `eval_runs`, `eval_results`, `eval_scores`.
+- **Hybrid Search (`public.hybrid_search`):** Combines semantic (`extensions.vector(768)`), full-text (`tsvector`), and exact-code (`pg_trgm` + regex boundary) rankings with Reciprocal Rank Fusion, filtered by `product`, `version`, and `status = 'ready'`.
+- **Security Boundaries:**
+  - `anon` role has zero table/function privileges.
+  - `authenticated` users can only read `ready` documents/chunks, read/update only their own `profiles.name`, and manage only their own `conversations`, `messages`, `message_citations`, and `feedback`.
+  - Admin actions (`documents`, `chunks`, `ingestion_jobs`, `eval_*`, and private Storage bucket `knowledge-docs`) require `private.is_admin()` (`profiles.role = 'admin'`).
+  - `supabase/seed.sql` promotes the first administrator account by email without storing credentials in Git.
+
 *(Full architecture, data-flow, use-case, and ER Mermaid diagrams will be expanded alongside Phase 2–3 schema and endpoint details.)*
