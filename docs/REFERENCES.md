@@ -111,6 +111,14 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [flutter/samples](https://github.com/flutter/samples) | ~19.3k | BSD-3-Clause (code) / CC-BY-4.0 (docs) | `integration_test` end-to-end operator journey patterns alongside Riverpod provider overrides. |
 | [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries) | ~34k | CC-BY-SA-4.0 (conceptual guidance only; zero code copied) | OWASP API Security Top 10 (2023) checklist covering BOLA, broken auth, strict property schema validation (`.strict()`), shared resource quotas, streaming fetch byte bounds, SSRF redirects, and error/cache hardening. |
 
+## Phase 12 Repositories & Tooling
+
+| Repository / Tool | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [firebase/firebase-tools](https://github.com/firebase/firebase-tools) | ~4.5k | MIT | `firebase.json` Hosting SPA rewrite (`** -> /index.html`), cache-control headers, `firebase deploy --only hosting`, and `firebase hosting:rollback`. |
+| [supabase/cli](https://github.com/supabase/cli) | ~2.5k | MIT | `supabase/config.jsonc` auth redirect URLs/rate limits (`email_sent`), `supabase db push` migration rollout, and logical `supabase db dump` backup procedure. |
+| [subosito/flutter-action](https://github.com/subosito/flutter-action) | ~2.6k | MIT | `subosito/flutter-action@v2` (`3.38.3`) in `.github/workflows/deploy.yml` for release Web and signed Android APK builds. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

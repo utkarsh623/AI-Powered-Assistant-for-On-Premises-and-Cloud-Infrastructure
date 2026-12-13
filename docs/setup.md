@@ -108,3 +108,6 @@ flutter run -d chrome --dart-define-from-file=env.json
 flutter build web --dart-define-from-file=env.json
 flutter build apk --debug --dart-define-from-file=env.json
 ```
+
+## 8. Production Deployment (Phase 12)
+For live cloud deployment (**Supabase**, **Render**, **Firebase Hosting**, **Signed Android APK**), test-gated CI/CD (`.github/workflows/deploy.yml`), manual free-tier database backups/rollbacks, cold-start/pausing protections, live smoke testing (`npm run smoke`), and the demo-day checklist, see [docs/deployment.md](./deployment.md).

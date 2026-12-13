@@ -1,0 +1,39 @@
+services:
+  - type: web
+    name: infraassist-api
+    runtime: node
+    plan: free
+    rootDir: server
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/v1/health
+    autoDeploy: false
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: PORT
+        value: "8080"
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_PUBLISHABLE_KEY
+        sync: false
+      - key: SUPABASE_SECRET_KEY
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_EMBED_MODEL
+        value: gemini-embedding-2
+      - key: GEMINI_CHAT_MODEL
+        value: gemini-3.8-flash
+      - key: EMBED_DIM
+        value: "768"
+      - key: ALLOWED_ORIGINS
+        sync: false
+      - key: RETRIEVAL_TOP_K
+        value: "8"
+      - key: MIN_EVIDENCE_SCORE
+        value: "0.35"
+      - key: MAX_UPLOAD_MB
+        value: "10"
+      - key: DAILY_QUESTION_LIMIT
+        value: "50"

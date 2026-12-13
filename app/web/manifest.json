@@ -1,11 +1,11 @@
 {
-    "name": "infra_assist",
-    "short_name": "infra_assist",
+    "name": "InfraAssist",
+    "short_name": "InfraAssist",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
+    "background_color": "#0F172A",
+    "theme_color": "#1E3A8A",
+    "description": "AI-Powered Assistant for On-Premises and Cloud Infrastructure Setup and Troubleshooting.",
     "orientation": "portrait-primary",
     "prefer_related_applications": false,
     "icons": [

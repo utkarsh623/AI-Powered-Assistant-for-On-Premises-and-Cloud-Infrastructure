@@ -1,0 +1,30 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Outer defensive shield -->
+    <path
+        android:fillColor="#1E3A8A"
+        android:strokeColor="#38BDF8"
+        android:strokeWidth="2.5"
+        android:pathData="M54,22 L78,31 V52 C78,68 67.5,81 54,86 C40.5,81 30,68 30,52 V31 Z" />
+    <!-- Server rack / knowledge layers -->
+    <path
+        android:fillColor="#F8FAFC"
+        android:pathData="M40,41 H68 A2,2 0 0 1 70,43 V47 A2,2 0 0 1 68,49 H40 A2,2 0 0 1 38,47 V43 A2,2 0 0 1 40,41 Z" />
+    <path
+        android:fillColor="#E2E8F0"
+        android:pathData="M40,53 H68 A2,2 0 0 1 70,55 V59 A2,2 0 0 1 68,61 H40 A2,2 0 0 1 38,59 V55 A2,2 0 0 1 40,53 Z" />
+    <!-- Grounded verification badge -->
+    <path
+        android:fillColor="#14B8A6"
+        android:pathData="M54,65 C58.4,65 62,68.6 62,73 C62,77.4 58.4,81 54,81 C49.6,81 46,77.4 46,73 C46,68.6 49.6,65 54,65 Z" />
+    <path
+        android:fillColor="#00000000"
+        android:strokeColor="#FFFFFF"
+        android:strokeWidth="2.4"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M50,73 L53,76 L58.5,70.5" />
+</vector>
