@@ -205,14 +205,15 @@ export const openApiSpec = {
         },
         responses: {
           '200': {
-            description: 'Server-Sent Events stream (meta, token, citations, done, error)',
+            description:
+              'Server-Sent Events stream (meta, token, citations, done, error with status answered | needs_more_info | insufficient_evidence)',
             content: { 'text/event-stream': { schema: { type: 'string' } } },
           },
           '400': { description: 'Validation error' },
           '401': { description: 'Unauthorized' },
           '403': { description: 'Forbidden (e.g. non-admin requesting llm_only)' },
           '429': { description: 'Rate limit or daily quota exceeded' },
-          '501': { description: 'RAG responder not enabled yet' },
+          '501': { description: 'Chat responder disabled or not configured' },
         },
       },
     },

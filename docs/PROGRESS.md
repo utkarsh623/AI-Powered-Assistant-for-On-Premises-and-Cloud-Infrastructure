@@ -55,6 +55,12 @@
 - Created a 12-query labelled retrieval benchmark (`eval/retrieval_benchmark.json`) across all 4 demo scenarios and CLI runner (`server/scripts/benchmark-retrieval.ts`, `npm run benchmark:retrieval`).
 - Verified offline tests (`tests/retrieval.test.ts`) and ran `npm run benchmark:retrieval` across the 20 real official documents (234 extracted chunks) with local deterministic projections. *(Live `--live` run against Supabase `hybrid_search` + `gemini-embedding-2` awaits `server/.env`.)*
 
+### Phase 6: Grounded Answers (Completed; Live Gemini/Supabase E2E Stream Pending `.env`)
+- Added swappable `AnswerProvider` and `GeminiAnswerProvider` (`server/src/rag/llm.ts`) wrapping `@google/genai` `models.generateContentStream` with `systemInstruction`, timeout/caller `AbortSignal` linking, quota (`429`), timeout, safety-block (`promptFeedback` & `FinishReason`), and disconnect error classification.
+- Built prompt templates, untrusted delimiter sanitization, anti-prompt-injection detection, and vague-query clarity assessment (`server/src/rag/prompts.ts`) enforcing the eight-section structure, observed vs. suspected separation, beginner clarity, and `"review with a qualified engineer"` markers on disruptive steps.
+- Implemented post-stream `verifyCitationsAndAnswer` (`server/src/rag/citationVerifier.ts`) removing invalid `[S#]` markers and invented URLs while persisting `citations_verified` flags.
+- Wired `GroundedChatResponder` (`server/src/services/groundedChat.ts`) into `createApp` (`server/src/app.ts`) for streamed SSE `rag` answers (using user-scoped RLS client) and admin-only `llm_only` comparisons, synced `docs/openapi.yaml`, and verified offline Supertest coverage (`tests/groundedChat.test.ts`). *(Live Gemini API + Supabase streaming awaits `server/.env`.)*
+
 ---
 
 ## Upcoming Phases
@@ -65,7 +71,7 @@
 | Phase 3 | Express API and Authentication | Jan 2027 | Completed (offline Supertest suite green) |
 | Phase 4 | Document Ingestion | Feb 2027 | Pipeline & tests green; live corpus index pending review & `.env` |
 | Phase 5 | Retrieval | Feb 2027 | Completed (3 modes + 12-query benchmark; `--live` pending `.env`) |
-| Phase 6 | Grounded Answers | Feb 2027 | Pending |
+| Phase 6 | Grounded Answers | Feb 2027 | Completed (streaming, verifier & Supertest green; live `.env` stream pending) |
 | Phase 7 | Flutter App | Mar 2027 | Pending |
 | Phase 8 | Admin Screens | Mar 2027 | Pending |
 | Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Pending |

@@ -69,3 +69,9 @@
 - **Context:** Users frequently omit product filters or mention protocol versions like `TLS 1.2` alongside Windows Server `2022`. Turning implicit keyword guesses into strict SQL `WHERE` filters drops valid cross-product answers (e.g., Windows Server TCP/IP docs vs. Networking).
 - **Decision:** Keep error codes, event IDs, ports, and host roles intact via `analyzeQuery`, pass explicit `exactTerms` to `hybrid_search`, apply hard `filter_product`/`filter_version` only when explicitly selected, and surface version mismatches, conflicting versions, and stale documents as explicit `VersionWarning` flags.
 - **Consequences:** Preserves high recall for exact error codes and cross-product issues while transparently warning users about version discrepancies.
+
+## ADR-012: Pre-Generation Evidence/Clarity Gates, Prompt Isolation, and Post-Stream Citation Verification
+- **Date:** 2026-12-13
+- **Context:** Calling an answer LLM on unsupported topics, ambiguous queries, or direct prompt-injection overrides risks hallucinated commands and wasted quota, while buffered responses degrade perceived latency.
+- **Decision:** Put text generation behind `AnswerProvider` (`GeminiAnswerProvider` using `@google/genai` `generateContentStream`), block underspecified (`needs_more_info`), low-evidence (`insufficient_evidence` below `MIN_EVIDENCE_SCORE`), and pure injection queries prior to procedure generation, wrap untrusted user/history/chunk content in sanitized XML boundaries, stream tokens live over SSE, and run deterministic post-stream `verifyCitationsAndAnswer` to remove invalid `[S#]` tags or invented URLs and persist `citations_verified` on `public.messages`.
+- **Consequences:** Real-time token streaming coexists with zero procedural hallucinations below the evidence threshold, full auditability in `message_citations`, clean error handling (timeout, 429 quota, safety block, client abort), and model swappability via `GEMINI_CHAT_MODEL`.

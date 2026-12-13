@@ -6,9 +6,11 @@ import type { AppEnv } from './config/env.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import type { RateLimitConfig } from './middleware/rateLimit.js';
 import { createRequestContextMiddleware } from './middleware/requestId.js';
-import type { EmbeddingProvider } from './rag/embeddings.js';
 import { createV1Router } from './routes/v1.js';
-import { type ChatResponder, UnconfiguredChatResponder } from './services/chat.js';
+import { type EmbeddingProvider, GeminiEmbeddingProvider } from './rag/embeddings.js';
+import { type AnswerProvider, GeminiAnswerProvider } from './rag/llm.js';
+import { type ChatResponder } from './services/chat.js';
+import { GroundedChatResponder, type RetrieverLike } from './services/groundedChat.js';
 import { type LogAnalyzerService, UnconfiguredLogAnalyzerService } from './services/logs.js';
 import { createSupabaseClientFactory, type SupabaseClientFactory } from './services/supabase.js';
 import { AppError } from './utils/errors.js';
@@ -21,6 +23,8 @@ export interface AppDependencies {
   chatResponder?: ChatResponder;
   logAnalyzer?: LogAnalyzerService;
   embedder?: EmbeddingProvider;
+  answerProvider?: AnswerProvider;
+  retriever?: RetrieverLike;
   rateLimits?: {
     api?: RateLimitConfig;
     chat?: RateLimitConfig;
@@ -31,7 +35,16 @@ export function createApp(deps: AppDependencies): Express {
   const { env } = deps;
   const logger = deps.logger ?? createLogger();
   const supabaseFactory = deps.supabaseFactory ?? createSupabaseClientFactory(env);
-  const chatResponder = deps.chatResponder ?? new UnconfiguredChatResponder();
+  const embedder = deps.embedder ?? new GeminiEmbeddingProvider(env);
+  const answerProvider = deps.answerProvider ?? new GeminiAnswerProvider(env);
+  const chatResponder =
+    deps.chatResponder ??
+    new GroundedChatResponder({
+      env,
+      embedder,
+      answerProvider,
+      ...(deps.retriever !== undefined ? { retriever: deps.retriever } : {}),
+    });
   const logAnalyzer = deps.logAnalyzer ?? new UnconfiguredLogAnalyzerService();
 
   const apiRateLimit: RateLimitConfig = deps.rateLimits?.api ?? {

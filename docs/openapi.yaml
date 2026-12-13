@@ -329,7 +329,8 @@ paths:
               $ref: "#/components/schemas/ChatRequest"
       responses:
         "200":
-          description: Server-Sent Events stream (meta, token, citations, done, error)
+          description: Server-Sent Events stream (meta, token, citations, done, error with
+            status answered | needs_more_info | insufficient_evidence)
           content:
             text/event-stream:
               schema:
@@ -343,7 +344,7 @@ paths:
         "429":
           description: Rate limit or daily quota exceeded
         "501":
-          description: RAG responder not enabled yet
+          description: Chat responder disabled or not configured
   /conversations:
     get:
       summary: List user conversations

@@ -22,4 +22,10 @@ InfraAssist separates client presentation, authentication, API orchestration/RAG
 2. **Three-Mode RRF Search (`retriever.ts`):** Calls `public.hybrid_search` in `keyword`, `semantic`, or `hybrid` mode using weight presets (`semantic`, `full_text`, `exact`).
 3. **Post-Processing (`postprocess.ts`):** Removes near-duplicate chunks (`>= 0.78` 3-shingle Jaccard), limits per-document concentration, enforces `RETRIEVAL_TOP_K` and token context budgets, scores evidence confidence, and flags version mismatches, conflicting versions, or outdated documents.
 
+## Grounded Answer Pipeline (Phase 6)
+1. **Pre-Generation Guards (`prompts.ts`):** Detects pure prompt-injection / exfiltration attempts (`insufficient_evidence`) and underspecified vague questions (`needs_more_info`) without generating procedural steps.
+2. **Evidence Threshold Gate (`groundedChat.ts`):** In `rag` mode, checks hybrid retrieval results against `MIN_EVIDENCE_SCORE`; if below threshold, streams a structured `insufficient_evidence` refusal instead of calling the LLM.
+3. **Streaming Generation (`llm.ts`):** Uses `AnswerProvider` (`GeminiAnswerProvider` over `@google/genai` `models.generateContentStream`) with sanitized untrusted delimiters, eight structured Markdown sections (`Summary`, `Possible causes` separating observed vs. suspected causes, `Prerequisites`, `Checks in order`, `Verification`, `Cautions` marking disruptive steps `"review with a qualified engineer"`, `When to escalate`, `Sources`), and typed handling for timeouts, quota limits, safety blocks, and client disconnects. Supports admin-only `llm_only` baseline comparisons.
+4. **Post-Stream Verification (`citationVerifier.ts`):** Validates every streamed `[S#]` citation and URL against retrieved chunks, strips invalid citations and unverified links, flags `citations_verified`, emits `citations` + `done` SSE events, and persists verified rows to `messages` and `message_citations`.
+
 *(Full architecture, data-flow, use-case, and ER Mermaid diagrams will be expanded alongside Phase 2–3 schema and endpoint details.)*

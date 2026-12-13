@@ -8,7 +8,7 @@ import { parse as parseYaml } from 'yaml';
 import { createApp } from '../src/app.js';
 import type { AppEnv } from '../src/config/env.js';
 import { openApiSpec } from '../src/config/openapi.js';
-import type { ChatResponder } from '../src/services/chat.js';
+import { type ChatResponder, UnconfiguredChatResponder } from '../src/services/chat.js';
 import type { SupabaseClientFactory } from '../src/services/supabase.js';
 import { createLogger } from '../src/utils/logger.js';
 
@@ -674,7 +674,11 @@ describe('Phase 3 Express API and Authentication', () => {
     const store = createTestStore();
     const { factory } = createFakeFactory(store);
 
-    const unconfiguredApp = createApp({ env: baseEnv, supabaseFactory: factory });
+    const unconfiguredApp = createApp({
+      env: baseEnv,
+      supabaseFactory: factory,
+      chatResponder: new UnconfiguredChatResponder(),
+    });
     const unconfiguredChat = await request(unconfiguredApp)
       .post('/api/v1/chat')
       .set('Authorization', 'Bearer token-user-a')

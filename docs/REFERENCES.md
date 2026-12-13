@@ -56,6 +56,16 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [onyx-dot-app/onyx](https://github.com/onyx-dot-app/onyx) | ~33.8k | MIT (Community Edition) | Hybrid lexical+semantic search weighting and near-duplicate filtering concepts. |
 | [google-gemini/cookbook](https://github.com/google-gemini/cookbook) | ~18k | Apache-2.0 | Gemini query-embedding usage patterns and RAG retrieval guidance. |
 
+## Phase 6 Repositories
+
+| Repository | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [googleapis/js-genai](https://github.com/googleapis/js-genai) | ~1.7k | Apache-2.0 | Official `@google/genai` `models.generateContentStream`, `systemInstruction`, `abortSignal`, `promptFeedback`, and `FinishReason` safety handling. |
+| [google-gemini/cookbook](https://github.com/google-gemini/cookbook) | ~18k | Apache-2.0 | Grounded generation system-instruction structure and streaming answer patterns. |
+| [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm) | ~69k | MIT | Workspace chat orchestration and admin LLM-only baseline comparison separation. |
+| [onyx-dot-app/onyx](https://github.com/onyx-dot-app/onyx) | ~33.8k | MIT (Community Edition) | Inline `[S1]`, `[S2]` source citation binding and post-stream citation verification pattern. |
+| [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries) | ~34k | CC-BY-SA-4.0 (conceptual guidance only; zero code copied) | LLM Prompt Injection Prevention guidance (`LLM01`): strict data/instruction delimiter isolation, anti-hijack detection, and output filtering. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)
