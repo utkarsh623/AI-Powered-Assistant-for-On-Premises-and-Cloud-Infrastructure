@@ -34,6 +34,19 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [pinojs/pino](https://github.com/pinojs/pino) | ~18k+ | MIT | Structured JSON logging with strict credential/header `redact` paths. |
 | [supabase/supabase-js](https://github.com/supabase/supabase-js) | ~4.6k+ | MIT | JWT verification via `auth.getUser(token)`, per-request user-scoped RLS client (`global.headers.Authorization`), and isolated admin service client. |
 
+## Phase 4 Repositories
+
+| Repository | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [unjs/unpdf](https://github.com/unjs/unpdf) | ~1.3k | MIT | `getDocumentProxy` and per-page `extractText` for server-side PDF extraction. |
+| [cheeriojs/cheerio](https://github.com/cheeriojs/cheerio) | ~30.6k | MIT | Removal of navigation, headers, footers, scripts, and conversion of callout boxes before Readability. |
+| [mozilla/readability](https://github.com/mozilla/readability) | ~11.5k | Apache-2.0 | Main-article DOM extraction paired with lightweight `linkedom`. |
+| [mixmark-io/turndown](https://github.com/mixmark-io/turndown) | ~11.5k | MIT | HTML-to-Markdown conversion with custom fenced-code and GFM table rules. |
+| [expressjs/multer](https://github.com/expressjs/multer) | ~12.1k | MIT | `multipart/form-data` memory-buffered upload middleware bounded by `MAX_UPLOAD_MB`. |
+| [langchain-ai/langchainjs](https://github.com/langchain-ai/langchainjs) | ~18.4k | MIT | Section-heading and recursive overlap splitting concepts. |
+| [infiniflow/ragflow](https://github.com/infiniflow/ragflow) | ~94.4k | Apache-2.0 | Structure-aware chunking ideas preserving tables, code blocks, and warning/prerequisite adjacency. |
+| [googleapis/js-genai](https://github.com/googleapis/js-genai) | ~1.7k | Apache-2.0 | Official `@google/genai` SDK (`embedContent`, `outputDimensionality: 768` for `gemini-embedding-2`). |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

@@ -144,6 +144,19 @@ export const openApiSpec = {
           versionFilter: { type: 'string' },
         },
       },
+      ImportUrlDocumentRequest: {
+        type: 'object',
+        required: ['sourceUrl', 'product'],
+        properties: {
+          sourceUrl: { type: 'string', format: 'uri' },
+          title: { type: 'string', minLength: 1, maxLength: 300 },
+          product: { type: 'string', minLength: 1, maxLength: 100 },
+          version: { type: 'string', minLength: 1, maxLength: 100, default: 'unversioned' },
+          forceReindex: { type: 'boolean', default: false },
+          targetTokens: { type: 'integer', minimum: 100, maximum: 1500 },
+          overlapTokens: { type: 'integer', minimum: 0, maximum: 400 },
+        },
+      },
     },
   },
   paths: {
@@ -371,6 +384,74 @@ export const openApiSpec = {
         },
       },
     },
+    '/admin/documents/upload': {
+      post: {
+        summary: 'Upload PDF, HTML, or Markdown file and run ingestion (Admin)',
+        tags: ['Admin Documents'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'multipart/form-data': {
+              schema: {
+                type: 'object',
+                required: ['file', 'product'],
+                properties: {
+                  file: { type: 'string', format: 'binary' },
+                  product: { type: 'string' },
+                  version: { type: 'string' },
+                  title: { type: 'string' },
+                  sourceUrl: { type: 'string', format: 'uri' },
+                  forceReindex: { type: 'boolean' },
+                },
+              },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Skipped unchanged content by hash' },
+          '201': { description: 'Document extracted, chunked, embedded, and indexed' },
+          '400': { description: 'Validation error' },
+          '403': { description: 'Admin required' },
+        },
+      },
+    },
+    '/admin/documents/import-url': {
+      post: {
+        summary: 'Import document from an allow-listed official documentation URL (Admin)',
+        tags: ['Admin Documents'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ImportUrlDocumentRequest' },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Skipped unchanged content by hash' },
+          '201': { description: 'URL fetched, extracted, chunked, embedded, and indexed' },
+          '400': { description: 'Validation or domain allow-list error' },
+          '403': { description: 'Admin required' },
+        },
+      },
+    },
+    '/admin/documents/{id}/chunks': {
+      get: {
+        summary: 'Inspect indexed chunks for a document (Admin)',
+        tags: ['Admin Documents'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': { description: 'Ordered chunks list' },
+          '403': { description: 'Admin required' },
+          '404': { description: 'Document not found' },
+        },
+      },
+    },
     '/admin/ingestion-jobs': {
       get: {
         summary: 'List ingestion jobs (Admin)',
@@ -378,6 +459,32 @@ export const openApiSpec = {
         security: [{ bearerAuth: [] }],
         responses: {
           '200': { description: 'Jobs list' },
+          '403': { description: 'Admin required' },
+        },
+      },
+    },
+    '/admin/ingestion-jobs/{id}/resume': {
+      post: {
+        summary: 'Resume an interrupted or failed ingestion job (Admin)',
+        tags: ['Admin Documents'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': { description: 'Job resumed and completed' },
+          '403': { description: 'Admin required' },
+          '404': { description: 'Job not found' },
+        },
+      },
+    },
+    '/admin/coverage': {
+      get: {
+        summary: 'Get corpus coverage report across products, versions, and demo scenarios (Admin)',
+        tags: ['Admin Documents'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': { description: 'Coverage report' },
           '403': { description: 'Admin required' },
         },
       },

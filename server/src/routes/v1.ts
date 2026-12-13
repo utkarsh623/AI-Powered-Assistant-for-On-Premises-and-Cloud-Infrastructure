@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import multer from 'multer';
 import type { AppEnv } from '../config/env.js';
 import { openApiSpec } from '../config/openapi.js';
 import { createAdminDocumentsController } from '../controllers/adminDocuments.js';
@@ -18,6 +19,7 @@ import { createMeController } from '../controllers/me.js';
 import { createRequireAuth, requireRole } from '../middleware/auth.js';
 import { createPerUserRateLimiter, type RateLimitConfig } from '../middleware/rateLimit.js';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
+import type { EmbeddingProvider } from '../rag/embeddings.js';
 import {
   analyzeLogsSchema,
   chatRequestSchema,
@@ -27,12 +29,15 @@ import {
   createEvalScoreSchema,
   feedbackRequestSchema,
   idParamSchema,
+  importUrlDocumentSchema,
   listConversationsQuerySchema,
+  listDocumentChunksQuerySchema,
   listDocumentsQuerySchema,
   listEvalQuestionsQuerySchema,
   listIngestionJobsQuerySchema,
   updateConversationSchema,
   updateDocumentSchema,
+  uploadDocumentFieldsSchema,
 } from '../schemas/api.js';
 import type { ChatResponder } from '../services/chat.js';
 import type { LogAnalyzerService } from '../services/logs.js';
@@ -43,6 +48,7 @@ export interface V1RouterDependencies {
   supabaseFactory: SupabaseClientFactory;
   chatResponder: ChatResponder;
   logAnalyzer: LogAnalyzerService;
+  embedder?: EmbeddingProvider;
   rateLimits: {
     api: RateLimitConfig;
     chat: RateLimitConfig;
@@ -55,11 +61,18 @@ export function createV1Router(deps: V1RouterDependencies): Router {
   const requireAdmin = requireRole('admin');
   const apiRateLimiter = createPerUserRateLimiter(deps.rateLimits.api);
   const chatRateLimiter = createPerUserRateLimiter(deps.rateLimits.chat);
+  const upload = multer({
+    storage: multer.memoryStorage(),
+    limits: {
+      fileSize: deps.env.MAX_UPLOAD_MB * 1024 * 1024,
+      files: 1,
+    },
+  });
 
   const healthController = createHealthController();
   const meController = createMeController(deps.env);
   const chatController = createChatController(deps.env, deps.chatResponder);
-  const adminDocs = createAdminDocumentsController(deps.supabaseFactory);
+  const adminDocs = createAdminDocumentsController(deps.env, deps.supabaseFactory, deps.embedder);
   const adminEval = createAdminEvaluationController(deps.env, deps.supabaseFactory);
   const logsController = createLogsController(deps.logAnalyzer);
 
@@ -107,6 +120,17 @@ export function createV1Router(deps: V1RouterDependencies): Router {
 
   adminRouter.get('/documents', validateQuery(listDocumentsQuerySchema), adminDocs.listDocuments);
   adminRouter.post('/documents', validateBody(createDocumentSchema), adminDocs.createDocument);
+  adminRouter.post(
+    '/documents/upload',
+    upload.single('file'),
+    validateBody(uploadDocumentFieldsSchema),
+    adminDocs.uploadDocument
+  );
+  adminRouter.post(
+    '/documents/import-url',
+    validateBody(importUrlDocumentSchema),
+    adminDocs.importUrlDocument
+  );
   adminRouter.patch(
     '/documents/:id',
     validateParams(idParamSchema),
@@ -120,10 +144,22 @@ export function createV1Router(deps: V1RouterDependencies): Router {
     adminDocs.reindexDocument
   );
   adminRouter.get(
+    '/documents/:id/chunks',
+    validateParams(idParamSchema),
+    validateQuery(listDocumentChunksQuerySchema),
+    adminDocs.listDocumentChunks
+  );
+  adminRouter.get(
     '/ingestion-jobs',
     validateQuery(listIngestionJobsQuerySchema),
     adminDocs.listIngestionJobs
   );
+  adminRouter.post(
+    '/ingestion-jobs/:id/resume',
+    validateParams(idParamSchema),
+    adminDocs.resumeIngestionJob
+  );
+  adminRouter.get('/coverage', adminDocs.getCoverage);
 
   adminRouter.get(
     '/evaluation/questions',

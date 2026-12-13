@@ -1,0 +1,186 @@
+{
+  "version": "1.1",
+  "description": "Verified 20-document official infrastructure corpus for InfraAssist demo scenarios",
+  "documents": [
+    {
+      "id": "DOC-01",
+      "title": "Troubleshooting Guidance: DNS",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-02",
+      "title": "DNS Client Resolution Timeouts",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-client-resolution-timeouts",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-03",
+      "title": "DNS Queries to Some Domains Fail",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-name-queries-not-success",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-04",
+      "title": "Error 0xA8B When Resolving DNS Names",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/error-0xa8b-resolve-dns-fail",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-05",
+      "title": "Azure Private Endpoint DNS Zone Values",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-06",
+      "title": "Azure Private Endpoint DNS Integration",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-07",
+      "title": "TCP/IP Connectivity Issues Troubleshooting",
+      "product": "Networking",
+      "version": "Windows",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/networking/tcp-ip-connectivity-issues-troubleshooting",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-08",
+      "title": "TCP Three-Way Handshake Failure",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/tcp-three-way-handshake-fails",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-09",
+      "title": "Guidance for Troubleshooting TCP/IP Performance",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-tcp-ip-performance-guidance",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-10",
+      "title": "Error 0x80090322 Connecting via WinRM",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/system-management-components/error-0x80090322-when-connecting-powershell-to-remote-server-via-winrm",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-11",
+      "title": "Azure Network Security Groups Overview",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/virtual-network/network-security-groups-overview",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-12",
+      "title": "IP Flow Verify Overview - Azure Network Watcher",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/network-watcher/ip-flow-verify-overview",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-13",
+      "title": "NSG Diagnostics Overview - Azure Network Watcher",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/network-watcher/nsg-diagnostics-overview",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-14",
+      "title": "What Is Azure Bastion?",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/bastion/bastion-overview",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-15",
+      "title": "How to Configure WinRM for HTTPS",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/system-management-components/configure-winrm-for-https",
+      "scenario": "certificate_warning"
+    },
+    {
+      "id": "DOC-16",
+      "title": "Export Root Certification Authority Certificate",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/certificates-and-public-key-infrastructure-pki/export-root-certification-authority-certificate",
+      "scenario": "certificate_warning"
+    },
+    {
+      "id": "DOC-17",
+      "title": "VDA Registration",
+      "product": "Citrix",
+      "version": "2402 LTSR",
+      "docType": "html",
+      "sourceUrl": "https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/manage-deployment/vda-registration.html",
+      "scenario": "vda_registration_failure"
+    },
+    {
+      "id": "DOC-18",
+      "title": "Delivery Controllers",
+      "product": "Citrix",
+      "version": "2402 LTSR",
+      "docType": "html",
+      "sourceUrl": "https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/manage-deployment/delivery-controllers.html",
+      "scenario": "vda_registration_failure"
+    },
+    {
+      "id": "DOC-19",
+      "title": "Install VDAs",
+      "product": "Citrix",
+      "version": "2402 LTSR",
+      "docType": "html",
+      "sourceUrl": "https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/install-configure/install-vdas.html",
+      "scenario": "vda_registration_failure"
+    },
+    {
+      "id": "DOC-20",
+      "title": "Hyper-V Virtualization Overview",
+      "product": "Virtualization",
+      "version": "Windows Server 2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/overview",
+      "scenario": "vda_registration_failure"
+    }
+  ]
+}

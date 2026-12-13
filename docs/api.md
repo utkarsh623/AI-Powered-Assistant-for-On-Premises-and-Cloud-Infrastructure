@@ -37,10 +37,15 @@ Every error response returns a consistent JSON envelope with `X-Request-Id`:
 ### Admin Knowledge Base & Evaluation (`admin` role required)
 - `GET /api/v1/admin/documents` — Lists all documents (`status`, `product`, `limit` filters).
 - `POST /api/v1/admin/documents` — Registers document metadata and queues an `ingestion_jobs` entry (`202 Accepted`).
+- `POST /api/v1/admin/documents/upload` — Multipart upload (`file`, `product`, `version?`, `title?`) validating magic bytes, size, and extension; extracts, chunks, embeds, and indexes (`201 Created`, or `200 OK` if unchanged hash skipped).
+- `POST /api/v1/admin/documents/import-url` — Fetches from an allow-listed official documentation HTTPS URL with SSRF DNS/redirect validation and runs ingestion.
 - `PATCH /api/v1/admin/documents/:id` — Updates document metadata (`title`, `sourceUrl`, `product`, `version`).
 - `DELETE /api/v1/admin/documents/:id` — Deletes a document and cascades its chunks/jobs.
-- `POST /api/v1/admin/documents/:id/reindex` — Resets document status to `pending` and queues a reindex job (`202 Accepted`).
+- `POST /api/v1/admin/documents/:id/reindex` — Safely reindexes from raw storage or `source_url` (or queues job when no raw source is stored).
+- `GET /api/v1/admin/documents/:id/chunks` — Lists ordered indexed chunks for admin inspection.
 - `GET /api/v1/admin/ingestion-jobs` — Lists tracked ingestion jobs (`documentId`, `status`, `limit`).
+- `POST /api/v1/admin/ingestion-jobs/:id/resume` — Resumes an incomplete/failed job from missing chunk embeddings.
+- `GET /api/v1/admin/coverage` — Returns corpus counts by status, doc type, product/version, and demo scenario readiness.
 - `GET /api/v1/admin/evaluation/questions` — Lists evaluation questions (`split`, `category`).
 - `POST /api/v1/admin/evaluation/questions` — Adds a benchmark or tuning question (`201 Created`).
 - `GET /api/v1/admin/evaluation/runs` — Lists evaluation runs with model & parameter metadata.

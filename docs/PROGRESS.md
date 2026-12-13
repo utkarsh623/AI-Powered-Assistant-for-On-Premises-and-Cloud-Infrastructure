@@ -39,6 +39,15 @@
 - Built all `/api/v1` endpoints (`health`, `openapi.json`, `me`, `chat` SSE stream controller, `conversations`, `messages/:id/feedback`, `chunks/:id`, `logs/analyze`, and admin `documents`/`ingestion-jobs`/`evaluation` + formula-safe CSV export) plus `docs/openapi.yaml`.
 - Verified with Vitest + Supertest (`tests/api.test.ts`, `tests/env.test.ts`, `tests/health.test.ts`, `tests/migrations.test.ts`). *(Supertest API tests use an in-memory `SupabaseClientFactory` stub; live Supabase HTTP integration awaits `server/.env`.)*
 
+### Phase 4: Document Ingestion (Pipeline, Extractors, Chunker, CLI & Tests Complete; Live Corpus Load Pending `.env` & Review)
+- Curated 20 official documentation URLs across Windows Server, Azure, Citrix, Networking, and Virtualization covering all 4 demo scenarios (`docs/corpus-catalog.md`, `eval/corpus_manifest.json`).
+- Implemented strict file validation (`server/src/ingestion/validation.ts`: PDF `%PDF-` magic bytes, HTML/UTF-8 content checks, size limits, binary rejection) and HTTPS official-domain allow-list + SSRF DNS/redirect guards.
+- Implemented PDF (`unpdf` with repeated header/footer stripping), HTML (`cheerio` + `@mozilla/readability` + `linkedom` + `turndown` preserving headings, fenced code blocks, callouts, and GFM tables), and Markdown extractors (`server/src/ingestion/extractors.ts`).
+- Built section-aware chunker (`server/src/ingestion/chunker.ts`) keeping warnings/prerequisites bonded to following commands, tables intact, and configurable size/overlap.
+- Implemented swappable `EmbeddingProvider` + `GeminiEmbeddingProvider` (`@google/genai`, `gemini-embedding-2`, 768-dim L2 normalization, exponential backoff retries) in `server/src/rag/embeddings.ts`.
+- Built resumable job & hash-deduplicated ingestion pipeline (`server/src/ingestion/pipeline.ts`), admin upload/import-url/chunks/resume/coverage routes, and CLI scripts (`scripts/ingest.ts`, `scripts/coverage.ts`).
+- Added Vitest + Supertest tests (`tests/ingestion.test.ts`, `tests/embeddings.test.ts`). *(Live bulk indexing of the 20 official URLs into Supabase awaits your review of `docs/corpus-catalog.md` and live Supabase/Gemini credentials in `server/.env`.)*
+
 ---
 
 ## Upcoming Phases
@@ -47,9 +56,7 @@
 | :--- | :--- | :--- | :--- |
 | Phase 2 | Database and Security Rules | Jan 2027 | SQL/audits done; live `npm run test:rls` pending `server/.env` |
 | Phase 3 | Express API and Authentication | Jan 2027 | Completed (offline Supertest suite green) |
-| Phase 4 | Document Ingestion | Feb 2027 | Pending |
-| Phase 3 | Express API and Authentication | Jan 2027 | Pending |
-| Phase 4 | Document Ingestion | Feb 2027 | Pending |
+| Phase 4 | Document Ingestion | Feb 2027 | Pipeline & tests green; live corpus index pending review & `.env` |
 | Phase 5 | Retrieval | Feb 2027 | Pending |
 | Phase 6 | Grounded Answers | Feb 2027 | Pending |
 | Phase 7 | Flutter App | Mar 2027 | Pending |

@@ -58,6 +58,31 @@ export const updateDocumentSchema = z
     message: 'At least one updatable field must be provided',
   });
 
+export const uploadDocumentFieldsSchema = z.object({
+  title: z.string().trim().min(1).max(300).optional(),
+  sourceUrl: z.string().trim().pipe(z.url()).optional(),
+  product: z.string().trim().min(1).max(100),
+  version: z.string().trim().min(1).max(100).default('unversioned'),
+  forceReindex: z.coerce.boolean().default(false),
+  targetTokens: z.coerce.number().int().min(100).max(1500).optional(),
+  overlapTokens: z.coerce.number().int().min(0).max(400).optional(),
+});
+
+export const importUrlDocumentSchema = z.object({
+  sourceUrl: z.string().trim().pipe(z.url()),
+  title: z.string().trim().min(1).max(300).optional(),
+  product: z.string().trim().min(1).max(100),
+  version: z.string().trim().min(1).max(100).default('unversioned'),
+  forceReindex: z.boolean().default(false),
+  targetTokens: z.number().int().min(100).max(1500).optional(),
+  overlapTokens: z.number().int().min(0).max(400).optional(),
+});
+
+export const listDocumentChunksQuerySchema = z.object({
+  limit: z.coerce.number().int().min(1).max(200).default(50),
+  offset: z.coerce.number().int().min(0).default(0),
+});
+
 export const listIngestionJobsQuerySchema = z.object({
   documentId: uuidSchema.optional(),
   status: z.enum(['queued', 'running', 'completed', 'failed']).optional(),

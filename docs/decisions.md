@@ -51,3 +51,15 @@
 - **Context:** Express 5 makes `req.query` a read-only getter, so mutating `req.query` inside validation middleware throws at runtime. Additionally, `/chat` generation and `/logs/analyze` belong to Phases 6 and 10.
 - **Decision:** Store Zod-validated payloads on `req.validatedBody` / `req.validatedParams` / `req.validatedQuery`, and inject `ChatResponder` / `LogAnalyzerService` interfaces that return an explicit `501 FEATURE_NOT_ENABLED` JSON error until Phases 6 and 10 wire their implementations.
 - **Consequences:** Express 5 strict routing works without prototype errors, zero fake answers are returned, and future phases plug in cleanly.
+
+## ADR-009: Independent Per-Chunk Embedding Calls for `gemini-embedding-2`
+- **Date:** 2026-12-13
+- **Context:** Per current `ai.google.dev` documentation, `gemini-embedding-2` uses prompt-level task instructions instead of the legacy `taskType` parameter, auto-normalizes Matryoshka truncated dimensions (`outputDimensionality: 768`), and can aggregate multi-part `contents` arrays into a single vector rather than emitting independent per-chunk vectors.
+- **Decision:** Embed each chunk individually with bounded concurrency (`3`) and exponential backoff retry (`withRetry`), applying prompt formatting (`title: ... | text: ...` / `task: search result | query: ...`) for `gemini-embedding-2` while preserving `taskType` fallback for legacy models behind `EmbeddingProvider`, plus an explicit L2-norm guard (`normalizeL2`).
+- **Consequences:** Prevents accidental vector aggregation across chunks, ensures 768-dim unit-norm vectors, and keeps embedding models swappable via `GEMINI_EMBED_MODEL`.
+
+## ADR-010: Structure-Aware Atomic Chunking & Safe Reindexing
+- **Date:** 2026-12-13
+- **Context:** Naive fixed-character splitting breaks CLI commands across chunks or detaches warning/prerequisite notices from the command they guard, while deleting chunks before re-embedding drops searchable evidence on API failure.
+- **Decision:** Group warning/prerequisite admonitions with their following command/step block, keep fenced code blocks and GFM tables intact, embed all new chunks before modifying live chunks on ready-document reindex, and stage initial ingests so failed jobs resume only missing chunk embeddings.
+- **Consequences:** Safer advisory outputs and zero chunk loss or duplicate rows on repeated ingestion runs.

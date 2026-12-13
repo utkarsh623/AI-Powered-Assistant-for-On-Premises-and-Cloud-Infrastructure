@@ -54,3 +54,18 @@ npm run test:rls
 ```
 
 *(Note: If `supabase db push` encounters a managed ownership error on `storage.objects` policies, run the `storage.objects` policy block directly in the Supabase Dashboard SQL Editor.)*
+
+## 5. Bulk Document Ingestion & Coverage CLI (`/server`)
+```powershell
+cd server
+
+# Preview curated 20-document corpus manifest offline
+npm run coverage -- --manifest
+
+# Dry-run extraction and chunking without DB/Gemini calls (e.g. first 3 URLs)
+npm run ingest -- --dry-run --limit 3
+
+# Live bulk ingestion into Supabase + Gemini (requires server/.env)
+npm run ingest
+npm run coverage
+```

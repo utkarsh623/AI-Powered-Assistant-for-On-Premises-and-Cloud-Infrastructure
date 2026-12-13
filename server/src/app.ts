@@ -6,6 +6,7 @@ import type { AppEnv } from './config/env.js';
 import { createErrorHandler, notFoundHandler } from './middleware/errorHandler.js';
 import type { RateLimitConfig } from './middleware/rateLimit.js';
 import { createRequestContextMiddleware } from './middleware/requestId.js';
+import type { EmbeddingProvider } from './rag/embeddings.js';
 import { createV1Router } from './routes/v1.js';
 import { type ChatResponder, UnconfiguredChatResponder } from './services/chat.js';
 import { type LogAnalyzerService, UnconfiguredLogAnalyzerService } from './services/logs.js';
@@ -19,6 +20,7 @@ export interface AppDependencies {
   supabaseFactory?: SupabaseClientFactory;
   chatResponder?: ChatResponder;
   logAnalyzer?: LogAnalyzerService;
+  embedder?: EmbeddingProvider;
   rateLimits?: {
     api?: RateLimitConfig;
     chat?: RateLimitConfig;
@@ -79,6 +81,7 @@ export function createApp(deps: AppDependencies): Express {
       supabaseFactory,
       chatResponder,
       logAnalyzer,
+      ...(deps.embedder !== undefined ? { embedder: deps.embedder } : {}),
       rateLimits: {
         api: apiRateLimit,
         chat: chatRateLimit,

@@ -1,23 +1,43 @@
 import type { Request, Response } from 'express';
 import type { z } from 'zod';
+import type { AppEnv } from '../config/env.js';
+import { IngestionService } from '../ingestion/pipeline.js';
 import { getAuthContext } from '../middleware/auth.js';
+import type { EmbeddingProvider } from '../rag/embeddings.js';
 import type {
   createDocumentSchema,
   idParamSchema,
+  importUrlDocumentSchema,
+  listDocumentChunksQuerySchema,
   listDocumentsQuerySchema,
   listIngestionJobsQuerySchema,
   updateDocumentSchema,
+  uploadDocumentFieldsSchema,
 } from '../schemas/api.js';
 import type { SupabaseClientFactory } from '../services/supabase.js';
-import { mapSupabaseError, notFound } from '../utils/errors.js';
+import { badRequest, mapSupabaseError, notFound } from '../utils/errors.js';
 
 type IdParams = z.infer<typeof idParamSchema>;
 type ListDocsQuery = z.infer<typeof listDocumentsQuerySchema>;
 type CreateDocBody = z.infer<typeof createDocumentSchema>;
 type UpdateDocBody = z.infer<typeof updateDocumentSchema>;
+type UploadDocFields = z.infer<typeof uploadDocumentFieldsSchema>;
+type ImportUrlBody = z.infer<typeof importUrlDocumentSchema>;
+type ListChunksQuery = z.infer<typeof listDocumentChunksQuerySchema>;
 type ListJobsQuery = z.infer<typeof listIngestionJobsQuerySchema>;
 
-export function createAdminDocumentsController(supabaseFactory: SupabaseClientFactory) {
+export function createAdminDocumentsController(
+  env: AppEnv,
+  supabaseFactory: SupabaseClientFactory,
+  embedder?: EmbeddingProvider
+) {
+  const buildIngestionService = () =>
+    new IngestionService({
+      env,
+      adminClient: supabaseFactory.createAdminClient(),
+      ...(embedder !== undefined ? { embedder } : {}),
+    });
+
   return {
     async listDocuments(req: Request, res: Response): Promise<void> {
       const query = req.validatedQuery as ListDocsQuery;
@@ -91,6 +111,54 @@ export function createAdminDocumentsController(supabaseFactory: SupabaseClientFa
       res.status(202).json({ document: doc, job });
     },
 
+    async uploadDocument(req: Request, res: Response): Promise<void> {
+      const auth = getAuthContext(req);
+      if (!req.file) {
+        throw badRequest('A file field named "file" (PDF, HTML, or Markdown) is required');
+      }
+      const fields = req.validatedBody as UploadDocFields;
+      const service = buildIngestionService();
+
+      const outcome = await service.ingestFromBuffer({
+        filename: req.file.originalname,
+        mimeType: req.file.mimetype,
+        buffer: req.file.buffer,
+        product: fields.product,
+        version: fields.version,
+        ...(fields.title !== undefined ? { title: fields.title } : {}),
+        ...(fields.sourceUrl !== undefined ? { sourceUrl: fields.sourceUrl } : {}),
+        startedBy: auth.userId,
+        forceReindex: fields.forceReindex,
+        chunking: {
+          ...(fields.targetTokens !== undefined ? { targetTokens: fields.targetTokens } : {}),
+          ...(fields.overlapTokens !== undefined ? { overlapTokens: fields.overlapTokens } : {}),
+        },
+      });
+
+      res.status(outcome.action === 'skipped' ? 200 : 201).json({ ingestion: outcome });
+    },
+
+    async importUrlDocument(req: Request, res: Response): Promise<void> {
+      const auth = getAuthContext(req);
+      const body = req.validatedBody as ImportUrlBody;
+      const service = buildIngestionService();
+
+      const outcome = await service.ingestFromUrl({
+        sourceUrl: body.sourceUrl,
+        product: body.product,
+        version: body.version,
+        ...(body.title !== undefined ? { title: body.title } : {}),
+        startedBy: auth.userId,
+        forceReindex: body.forceReindex,
+        chunking: {
+          ...(body.targetTokens !== undefined ? { targetTokens: body.targetTokens } : {}),
+          ...(body.overlapTokens !== undefined ? { overlapTokens: body.overlapTokens } : {}),
+        },
+      });
+
+      res.status(outcome.action === 'skipped' ? 200 : 201).json({ ingestion: outcome });
+    },
+
     async updateDocument(req: Request, res: Response): Promise<void> {
       const { id } = req.validatedParams as IdParams;
       const body = req.validatedBody as UpdateDocBody;
@@ -147,18 +215,39 @@ export function createAdminDocumentsController(supabaseFactory: SupabaseClientFa
       const { id } = req.validatedParams as IdParams;
       const adminClient = supabaseFactory.createAdminClient();
 
+      const { data: existing, error: lookupErr } = await adminClient
+        .from('documents')
+        .select('id, status, storage_path, source_url')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (lookupErr) {
+        throw mapSupabaseError(lookupErr);
+      }
+      if (!existing) {
+        throw notFound('Document not found');
+      }
+
+      if (existing.storage_path || (existing.source_url && existing.status === 'ready')) {
+        const service = buildIngestionService();
+        const outcome = await service.reindexDocument(id, { startedBy: auth.userId });
+        res.status(202).json({
+          document: { id: outcome.documentId, status: 'ready' },
+          job: { id: outcome.jobId, document_id: outcome.documentId, status: 'completed' },
+          ingestion: outcome,
+        });
+        return;
+      }
+
       const { data: doc, error: docError } = await adminClient
         .from('documents')
         .update({ status: 'pending' })
         .eq('id', id)
         .select('id, status')
-        .maybeSingle();
+        .single();
 
-      if (docError) {
-        throw mapSupabaseError(docError);
-      }
-      if (!doc) {
-        throw notFound('Document not found');
+      if (docError || !doc) {
+        throw mapSupabaseError(docError ?? { message: 'Failed to update document' });
       }
 
       const { data: job, error: jobError } = await adminClient
@@ -177,6 +266,38 @@ export function createAdminDocumentsController(supabaseFactory: SupabaseClientFa
       }
 
       res.status(202).json({ document: doc, job });
+    },
+
+    async listDocumentChunks(req: Request, res: Response): Promise<void> {
+      const { id } = req.validatedParams as IdParams;
+      const query = req.validatedQuery as ListChunksQuery;
+      const adminClient = supabaseFactory.createAdminClient();
+
+      const { data: doc, error: docErr } = await adminClient
+        .from('documents')
+        .select('id, title, product, version, status')
+        .eq('id', id)
+        .maybeSingle();
+
+      if (docErr) {
+        throw mapSupabaseError(docErr);
+      }
+      if (!doc) {
+        throw notFound('Document not found');
+      }
+
+      const { data: chunks, error: chunkErr } = await adminClient
+        .from('chunks')
+        .select('id, document_id, position, heading_path, content, token_count, created_at')
+        .eq('document_id', id)
+        .order('position', { ascending: true })
+        .range(query.offset, query.offset + query.limit - 1);
+
+      if (chunkErr) {
+        throw mapSupabaseError(chunkErr);
+      }
+
+      res.status(200).json({ document: doc, chunks: chunks ?? [] });
     },
 
     async listIngestionJobs(req: Request, res: Response): Promise<void> {
@@ -204,6 +325,19 @@ export function createAdminDocumentsController(supabaseFactory: SupabaseClientFa
       }
 
       res.status(200).json({ jobs: data ?? [] });
+    },
+
+    async resumeIngestionJob(req: Request, res: Response): Promise<void> {
+      const { id } = req.validatedParams as IdParams;
+      const service = buildIngestionService();
+      const outcome = await service.resumeJob(id);
+      res.status(200).json({ ingestion: outcome });
+    },
+
+    async getCoverage(_req: Request, res: Response): Promise<void> {
+      const service = buildIngestionService();
+      const coverage = await service.getCoverageReport();
+      res.status(200).json({ coverage });
     },
   };
 }

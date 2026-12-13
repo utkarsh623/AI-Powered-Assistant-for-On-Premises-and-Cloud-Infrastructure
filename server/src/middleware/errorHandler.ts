@@ -1,4 +1,5 @@
 import type { NextFunction, Request, Response } from 'express';
+import { MulterError } from 'multer';
 import type { Logger } from 'pino';
 import { ZodError } from 'zod';
 import { AppError, type ErrorEnvelope } from '../utils/errors.js';
@@ -41,6 +42,22 @@ export function createErrorHandler(baseLogger: Logger) {
         },
       };
       res.status(err.statusCode).json(body);
+      return;
+    }
+
+    if (err instanceof MulterError) {
+      const message =
+        err.code === 'LIMIT_FILE_SIZE'
+          ? 'Uploaded file exceeds maximum allowed upload size'
+          : `Upload failed: ${err.message}`;
+      const body: ErrorEnvelope = {
+        error: {
+          code: 'VALIDATION_ERROR',
+          message,
+          requestId,
+        },
+      };
+      res.status(400).json(body);
       return;
     }
 
