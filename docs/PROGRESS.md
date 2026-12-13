@@ -88,6 +88,13 @@
 - Built `/logs` 3-step approval UI (`app/lib/features/logs/logs_controller.dart`, `logs_screen.dart`, `app/lib/core/models/log_models.dart`) with `file_picker`, synthetic log presets, local log paste/edit, redacted-text inspection before approval, copyable command blocks, and clickable source cards.
 - Verified server checks (`format:check`, `lint`, `typecheck`, Vitest `10` files / `48` tests including `tests/logs.test.ts` proving 16 seeded secret values and 4 step-2 injected secrets never leave the server, `tsc` build) and Flutter checks (`dart format --output=none --set-exit-if-changed`, `flutter analyze` `0` issues, `21` passing Flutter tests including `logs_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live end-to-end grounded troubleshooting against Supabase Postgres + Gemini API awaits `server/.env` and `app/env.json`.)*
 
+### Phase 11: Quality and Security (Completed; Live `test:rls` & Remote CI Trigger Pending `.env` & Push)
+- Conducted an OWASP API Security Top 10 (2023) audit across Express routes, middleware, schemas, ingestion, and quota modules; resolved 4 security findings (shared `chat + logs` daily quota in `server/src/services/quota.ts`, streaming byte-cap abort in `fetchOfficialDocFromUrl`, query bounds & `Cache-Control: no-store` headers + buffer scrubbing, and Zod `.strict()` rejection of mass-assignment properties).
+- Resolved all 4 moderate `css-what` transitive dependency advisories (`npm audit` now passes with `0 vulnerabilities` via `"overrides": { "css-what": "^8.1.0" }`), verified Flutter package currency via `flutter pub outdated`, updated `.gitleaks.toml` to exact synthetic-token regex allowlists, and built a Git history scanner (`server/scripts/scan-secrets.ts`, `npm run audit:secrets`).
+- Added OWASP security regression tests (`server/tests/security.owasp.test.ts`), 10-concurrent-user free-tier load & rate/quota isolation tests (`server/tests/concurrency.test.ts`), stateful multi-user E2E lifecycle tests (`server/tests/e2e.lifecycle.test.ts`), extended RLS assertions across all 12 tables in `migrations.test.ts` and `rls.integration.test.ts`, and Flutter E2E integration tests (`app/integration_test/app_e2e_test.dart`).
+- Hardened `.github/workflows/ci.yml` (`npm audit --audit-level=moderate`, `audit:secrets`, `flutter test integration_test/app_e2e_test.dart -d flutter-tester`, and `--dart-define-from-file=env.example.json` Web build) and published the formal QA & Security report in `docs/test-report.md`.
+- Verified server checks (`format:check`, `lint`, `typecheck`, `13` Vitest files / `56` tests passing, `tsc` build, `0` `npm audit` vulnerabilities, `0` secret scan findings) and Flutter checks (`dart format --set-exit-if-changed`, `flutter analyze` `0` issues, `21` unit/widget tests + `1` headless E2E `integration_test`, `flutter build web`, and `flutter build apk --debug`).
+
 ---
 
 ## Upcoming Phases
@@ -103,7 +110,7 @@
 | Phase 8 | Admin Screens | Mar 2027 | Completed (server & Flutter suites + Web/APK builds green; live `.env` E2E pending) |
 | Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Implementation & offline tests green; live `npm run eval` run pending `.env` & review |
 | Phase 10 | Log Analysis (Optional) | Apr 2027 | Completed (tests, secret-leakage proof, web & APK builds green; live `.env` E2E pending) |
-| Phase 11 | Quality and Security | May 2027 | Pending |
+| Phase 11 | Quality and Security | May 2027 | Completed (56 server + 22 Flutter tests, 0 vulnerabilities, 0 secret leaks, test report done) |
 | Phase 12 | Deployment | May 2027 | Pending |
 | Phase 13 | Documentation and Thesis Support | May 2027 | Pending |
 

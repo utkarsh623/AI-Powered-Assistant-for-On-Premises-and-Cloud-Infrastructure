@@ -102,6 +102,15 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | ~31.8k | MIT | Secret scanning rules (Gemini/AWS/GitHub/JWT/PEM/Bearer/SAS key patterns) referenced for local server-side secret detection and test-vector coverage before external calls. |
 | [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries) | ~34k | CC-BY-SA-4.0 (conceptual guidance only; zero code copied) | File Upload Security guidance: strict `.log`/`.txt` extension & size bounds, binary magic-signature rejection, UTF-8 decoding validation, memory-only buffering, and immediate buffer scrubbing. |
 
+## Phase 11 Repositories & Packages
+
+| Repository / Package | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [vitest-dev/vitest](https://github.com/vitest-dev/vitest) | ~17k | MIT | `vitest` (`4.1.12`) unit, OWASP regression, 10-concurrent-user load, SQL migration audit, and stateful E2E lifecycle test runner. |
+| [forwardemail/supertest](https://github.com/forwardemail/supertest) | ~14k | MIT | `supertest` (`7.1.0`) Express 5 HTTP integration, SSE response verification, rate-limit header assertions, and concurrent request verification. |
+| [flutter/samples](https://github.com/flutter/samples) | ~19.3k | BSD-3-Clause (code) / CC-BY-4.0 (docs) | `integration_test` end-to-end operator journey patterns alongside Riverpod provider overrides. |
+| [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries) | ~34k | CC-BY-SA-4.0 (conceptual guidance only; zero code copied) | OWASP API Security Top 10 (2023) checklist covering BOLA, broken auth, strict property schema validation (`.strict()`), shared resource quotas, streaming fetch byte bounds, SSRF redirects, and error/cache hardening. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)
