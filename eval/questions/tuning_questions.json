@@ -1,0 +1,127 @@
+{
+  "version": "1.0",
+  "split": "tuning",
+  "description": "10 separate tuning questions (non-overlapping with the 30 test questions) used to compare semantic vs. hybrid retrieval and chunk sizes (e.g. 250, 450, 750 tokens).",
+  "questions": [
+    {
+      "id": "TQ-01",
+      "category": "troubleshooting",
+      "product": "Windows Server",
+      "version": "2022",
+      "symptom": "DNS resolver waits several seconds before failing over when primary resolver is unreachable.",
+      "questionText": "How many seconds does the Windows DNS Client service wait during backoff retries across alternate DNS adapters when the primary server never responds?",
+      "expectedChecks": "Explain DNS client retry backoff intervals (1s, 2s, 4s sequence) across adapters and per-query timeouts.",
+      "expectedSource": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-client-resolution-timeouts",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-02",
+      "category": "troubleshooting",
+      "product": "Windows Server",
+      "version": "2022",
+      "symptom": "Outbound DNS requests work for short replies but fail on large DNSSEC responses.",
+      "questionText": "Why would a perimeter firewall block large UDP DNS replies and force recursion fallback issues on Windows Server DNS?",
+      "expectedChecks": "Identify EDNS0 UDP 4096-byte payload blocking, UDP fragmentation, and TCP port 53 fallback requirements.",
+      "expectedSource": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-name-queries-not-success",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-03",
+      "category": "setup",
+      "product": "Azure",
+      "version": "current",
+      "symptom": "On-premises resolver needs to forward privatelink domains cleanly into Azure.",
+      "questionText": "What special Azure platform virtual IP address handles DNS forwarding between on-premises DNS forwarders and Azure Private DNS zones?",
+      "expectedChecks": "Reference 168.63.129.16 (or Azure DNS Private Resolver inbound endpoint) and conditional forwarder setup.",
+      "expectedSource": "https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-04",
+      "category": "error_message",
+      "product": "Windows Server",
+      "version": "2022",
+      "symptom": "Connecting via CNAME to WinRM remote PowerShell fails Kerberos SPN validation.",
+      "questionText": "If WinRM PowerShell fails with target principal name mismatch 0x80090322 when connecting to a DNS alias or CNAME, how do SPNs behave?",
+      "expectedChecks": "Explain HTTP/WSMAN SPN lookup against computer account and canonical host resolution vs CNAME SPN registration.",
+      "expectedSource": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/system-management-components/error-0x80090322-when-connecting-powershell-to-remote-server-via-winrm",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-05",
+      "category": "setup",
+      "product": "Windows Server",
+      "version": "2022",
+      "symptom": "Configuring WinRM SSL listener over HTTP API using netsh or winrm quickconfig.",
+      "questionText": "Which command creates and verifies the WinRM HTTPS Transport listener bound to a certificate thumbprint and Hostname?",
+      "expectedChecks": "Show winrm create winrm/config/Listener?Address=*+Transport=HTTPS with Hostname and CertificateThumbprint plus verification.",
+      "expectedSource": "https://learn.microsoft.com/en-us/troubleshoot/windows-client/system-management-components/configure-winrm-for-https",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-06",
+      "category": "troubleshooting",
+      "product": "Azure",
+      "version": "current",
+      "symptom": "Checking whether an NSG permits inbound traffic before changing VNet peering.",
+      "questionText": "What inputs does Azure IP Flow Verify require to evaluate whether an NSG allows or denies a specific flow?",
+      "expectedChecks": "Specify VM, network interface, packet protocol (TCP/UDP), direction, local/remote IP addresses and ports.",
+      "expectedSource": "https://learn.microsoft.com/en-us/azure/network-watcher/ip-flow-verify-overview",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-07",
+      "category": "setup",
+      "product": "Azure",
+      "version": "current",
+      "symptom": "Designing Bastion NSG rules to avoid Azure Bastion portal health-check failures.",
+      "questionText": "Which service tags must remain allowed inbound on AzureBastionSubnet so control-plane health checks and client TLS succeed?",
+      "expectedChecks": "Verify inbound TCP 443 from Internet, GatewayManager, and AzureLoadBalancer plus ephemeral virtual network rules.",
+      "expectedSource": "https://learn.microsoft.com/en-us/azure/bastion/bastion-overview",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-08",
+      "category": "troubleshooting",
+      "product": "Citrix",
+      "version": "2402 LTSR",
+      "symptom": "Newly cloned MCS virtual desktops fail initial controller discovery.",
+      "questionText": "During Citrix VDA auto-registration, where can Delivery Controller addresses come from and what happens if ListOfSIDs is empty or stale?",
+      "expectedChecks": "Describe registry ListOfDDCs, AD OU/GPO, Personality.ini sources, and Broker Agent dependency on resolved ListOfSIDs.",
+      "expectedSource": "https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/manage-deployment/vda-registration.html",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-09",
+      "category": "troubleshooting",
+      "product": "Windows Server",
+      "version": "2022",
+      "symptom": "Packet trace shows repeated TCP SYN segments with no SYN-ACK.",
+      "questionText": "In a simultaneous client and server packet trace, what does seeing SYN arrive on the server NIC without an outbound SYN-ACK signify?",
+      "expectedChecks": "Explain local Windows Firewall drop, missing listener, or routing asymmetry compared with upstream network drops.",
+      "expectedSource": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/tcp-three-way-handshake-fails",
+      "isUnsupported": false,
+      "split": "tuning"
+    },
+    {
+      "id": "TQ-10",
+      "category": "setup",
+      "product": "Virtualization",
+      "version": "Windows Server 2022",
+      "symptom": "Validating virtual switch and processor requirements before deploying Hyper-V VMs.",
+      "questionText": "What hardware-assisted CPU features and host networking capabilities does Hyper-V require on Windows Server?",
+      "expectedChecks": "Verify hardware-assisted virtualization (Intel VT / AMD-V), SLAT, hardware DEP, and Virtual Switch / virtual network adapters.",
+      "expectedSource": "https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/overview",
+      "isUnsupported": false,
+      "split": "tuning"
+    }
+  ]
+}

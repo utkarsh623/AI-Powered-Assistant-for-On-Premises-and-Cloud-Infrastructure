@@ -109,9 +109,37 @@ export const openApiSpec = {
           symptom: { type: 'string' },
           questionText: { type: 'string' },
           expectedChecks: { type: 'string' },
-          expectedSource: { type: 'string' },
+          expectedSource: { type: ['string', 'null'] },
           isUnsupported: { type: 'boolean', default: false },
           split: { type: 'string', enum: ['test', 'tuning'], default: 'test' },
+        },
+      },
+      ImportEvalQuestionsRequest: {
+        type: 'object',
+        required: ['questions'],
+        properties: {
+          questions: {
+            type: 'array',
+            items: { $ref: '#/components/schemas/CreateEvalQuestionRequest' },
+          },
+        },
+      },
+      UpdateEvalResultRequest: {
+        type: 'object',
+        required: ['failureLabel'],
+        properties: {
+          failureLabel: {
+            type: ['string', 'null'],
+            enum: [
+              'missing_source',
+              'irrelevant_retrieval',
+              'ambiguous_query',
+              'outdated_document',
+              'unsupported_inference',
+              'unclear_instructions',
+              null,
+            ],
+          },
         },
       },
       CreateEvalRunRequest: {
@@ -543,13 +571,32 @@ export const openApiSpec = {
         },
       },
     },
+    '/admin/evaluation/questions/import': {
+      post: {
+        summary: 'Bulk import benchmark evaluation questions (Admin)',
+        tags: ['Admin Evaluation'],
+        security: [{ bearerAuth: [] }],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/ImportEvalQuestionsRequest' },
+            },
+          },
+        },
+        responses: {
+          '201': { description: 'Questions imported (deduplicated by split and text)' },
+          '403': { description: 'Admin required' },
+        },
+      },
+    },
     '/admin/evaluation/runs': {
       get: {
-        summary: 'List evaluation runs (Admin)',
+        summary: 'List evaluation runs with computed summary metrics (Admin)',
         tags: ['Admin Evaluation'],
         security: [{ bearerAuth: [] }],
         responses: {
-          '200': { description: 'Runs list' },
+          '200': { description: 'Runs and summary metrics list' },
           '403': { description: 'Admin required' },
         },
       },
@@ -569,9 +616,38 @@ export const openApiSpec = {
         },
       },
     },
+    '/admin/evaluation/runs/export-summary': {
+      get: {
+        summary: 'Export cross-run comparison metrics summary table as CSV (Admin)',
+        tags: ['Admin Evaluation'],
+        security: [{ bearerAuth: [] }],
+        responses: {
+          '200': {
+            description: 'Comparison CSV export',
+            content: { 'text/csv': { schema: { type: 'string' } } },
+          },
+          '403': { description: 'Admin required' },
+        },
+      },
+    },
+    '/admin/evaluation/runs/{id}/execute': {
+      post: {
+        summary: 'Execute an evaluation run against its split questions (Admin)',
+        tags: ['Admin Evaluation'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        responses: {
+          '200': { description: 'Executed run results and summary metrics' },
+          '403': { description: 'Admin required' },
+          '404': { description: 'Run not found' },
+        },
+      },
+    },
     '/admin/evaluation/runs/{id}/results': {
       get: {
-        summary: 'List results for an evaluation run (Admin)',
+        summary: 'List results and summary for an evaluation run (Admin)',
         tags: ['Admin Evaluation'],
         security: [{ bearerAuth: [] }],
         parameters: [
@@ -581,6 +657,29 @@ export const openApiSpec = {
           '200': { description: 'Run results' },
           '403': { description: 'Admin required' },
           '404': { description: 'Run not found' },
+        },
+      },
+    },
+    '/admin/evaluation/results/{id}': {
+      patch: {
+        summary: 'Set or clear failure taxonomy label on an evaluation result (Admin)',
+        tags: ['Admin Evaluation'],
+        security: [{ bearerAuth: [] }],
+        parameters: [
+          { name: 'id', in: 'path', required: true, schema: { type: 'string', format: 'uuid' } },
+        ],
+        requestBody: {
+          required: true,
+          content: {
+            'application/json': {
+              schema: { $ref: '#/components/schemas/UpdateEvalResultRequest' },
+            },
+          },
+        },
+        responses: {
+          '200': { description: 'Result failure label updated' },
+          '403': { description: 'Admin required' },
+          '404': { description: 'Result not found' },
         },
       },
     },

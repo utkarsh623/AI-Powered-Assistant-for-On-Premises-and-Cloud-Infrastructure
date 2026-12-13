@@ -20,6 +20,7 @@ import { createRequireAuth, requireRole } from '../middleware/auth.js';
 import { createPerUserRateLimiter, type RateLimitConfig } from '../middleware/rateLimit.js';
 import { validateBody, validateParams, validateQuery } from '../middleware/validate.js';
 import type { EmbeddingProvider } from '../rag/embeddings.js';
+import type { AnswerProvider } from '../rag/llm.js';
 import {
   analyzeLogsSchema,
   chatRequestSchema,
@@ -29,6 +30,7 @@ import {
   createEvalScoreSchema,
   feedbackRequestSchema,
   idParamSchema,
+  importEvalQuestionsSchema,
   importUrlDocumentSchema,
   listConversationsQuerySchema,
   listDocumentChunksQuerySchema,
@@ -38,9 +40,11 @@ import {
   listIngestionJobsQuerySchema,
   updateConversationSchema,
   updateDocumentSchema,
+  updateEvalResultSchema,
   uploadDocumentFieldsSchema,
 } from '../schemas/api.js';
 import type { ChatResponder } from '../services/chat.js';
+import type { RetrieverLike } from '../services/groundedChat.js';
 import type { LogAnalyzerService } from '../services/logs.js';
 import type { SupabaseClientFactory } from '../services/supabase.js';
 
@@ -50,6 +54,8 @@ export interface V1RouterDependencies {
   chatResponder: ChatResponder;
   logAnalyzer: LogAnalyzerService;
   embedder?: EmbeddingProvider;
+  answerProvider?: AnswerProvider;
+  retriever?: RetrieverLike;
   rateLimits: {
     api: RateLimitConfig;
     chat: RateLimitConfig;
@@ -74,7 +80,11 @@ export function createV1Router(deps: V1RouterDependencies): Router {
   const meController = createMeController(deps.env);
   const chatController = createChatController(deps.env, deps.chatResponder);
   const adminDocs = createAdminDocumentsController(deps.env, deps.supabaseFactory, deps.embedder);
-  const adminEval = createAdminEvaluationController(deps.env, deps.supabaseFactory);
+  const adminEval = createAdminEvaluationController(deps.env, deps.supabaseFactory, {
+    ...(deps.embedder !== undefined ? { embedder: deps.embedder } : {}),
+    ...(deps.answerProvider !== undefined ? { answerProvider: deps.answerProvider } : {}),
+    ...(deps.retriever !== undefined ? { retriever: deps.retriever } : {}),
+  });
   const adminFeedback = createAdminFeedbackController(deps.supabaseFactory);
   const logsController = createLogsController(deps.logAnalyzer);
 
@@ -174,12 +184,29 @@ export function createV1Router(deps: V1RouterDependencies): Router {
     validateBody(createEvalQuestionSchema),
     adminEval.createQuestion
   );
+  adminRouter.post(
+    '/evaluation/questions/import',
+    validateBody(importEvalQuestionsSchema),
+    adminEval.importQuestions
+  );
   adminRouter.get('/evaluation/runs', adminEval.listRuns);
+  adminRouter.get('/evaluation/runs/export-summary', adminEval.exportSummaryCsv);
   adminRouter.post('/evaluation/runs', validateBody(createEvalRunSchema), adminEval.createRun);
+  adminRouter.post(
+    '/evaluation/runs/:id/execute',
+    validateParams(idParamSchema),
+    adminEval.executeRun
+  );
   adminRouter.get(
     '/evaluation/runs/:id/results',
     validateParams(idParamSchema),
     adminEval.listRunResults
+  );
+  adminRouter.patch(
+    '/evaluation/results/:id',
+    validateParams(idParamSchema),
+    validateBody(updateEvalResultSchema),
+    adminEval.updateResultFailure
   );
   adminRouter.post(
     '/evaluation/results/:id/scores',

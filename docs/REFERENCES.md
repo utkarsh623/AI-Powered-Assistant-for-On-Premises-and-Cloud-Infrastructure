@@ -87,6 +87,14 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm) | ~69k | MIT | Document library management workflows (upload, metadata editing, reindex, deletion confirmation). |
 | [infiniflow/ragflow](https://github.com/infiniflow/ragflow) | ~94.4k | Apache-2.0 | Chunk preview inspector and ingestion job error/retry status UX patterns. |
 
+## Phase 9 Repositories & Packages
+
+| Repository / Package | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [imaNNeo/fl_chart](https://github.com/imaNNeo/fl_chart) | ~7.5k | MIT | `fl_chart` (`1.3.2`) grouped `BarChart` visualizations for multi-run retrieval quality (%) and median/p95 response latency (ms). |
+| [promptfoo/promptfoo](https://github.com/promptfoo/promptfoo) | ~28k | MIT | Multi-mode benchmark matrix design, reproducible CSV/JSON export layout, and failure preservation concepts. |
+| [vibrantlabsai/ragas](https://github.com/vibrantlabsai/ragas) | ~16k | Apache-2.0 | Reference RAG metric taxonomy (retrieval precision/hit rate, MRR, and claim-level faithfulness / citation support verification; optional Python cross-check reference). |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

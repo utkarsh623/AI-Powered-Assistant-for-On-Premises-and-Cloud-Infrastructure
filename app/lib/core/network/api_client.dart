@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:infra_assist/core/config/app_config.dart';
 import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/models/api_models.dart';
+import 'package:infra_assist/core/models/evaluation_models.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/core/network/web_fetch_adapter.dart';
 
@@ -142,6 +143,50 @@ abstract class InfraApiClient {
     int? rating,
     int limit = 50,
   });
+
+  Future<List<EvalQuestionItem>> listEvalQuestions({
+    String? split,
+    String? category,
+  });
+
+  Future<EvalQuestionItem> createEvalQuestion({
+    required String category,
+    required String product,
+    required String version,
+    required String symptom,
+    required String questionText,
+    required String expectedChecks,
+    String? expectedSource,
+    required bool isUnsupported,
+    String split = 'test',
+  });
+
+  Future<List<EvalRunItem>> listEvalRuns();
+
+  Future<EvalRunDetails> createAndExecuteEvalRun({
+    required String name,
+    required String mode,
+    String split = 'test',
+    Map<String, dynamic>? settingsJson,
+  });
+
+  Future<EvalRunDetails> fetchEvalRunResults(String runId);
+
+  Future<EvalScoreItem> submitEvalScore({
+    required String resultId,
+    required int correctness,
+    required int clarity,
+    String? notes,
+  });
+
+  Future<EvalResultItem> updateEvalResultFailureLabel({
+    required String resultId,
+    String? failureLabel,
+  });
+
+  Future<String> exportEvalRunCsv(String runId);
+
+  Future<String> exportEvalSummaryCsv();
 
   Stream<SseEvent> streamChat({
     required String question,
@@ -867,6 +912,258 @@ class DioInfraApiClient implements InfraApiClient {
           .whereType<Map<String, dynamic>>()
           .map(AdminFeedbackItem.fromJson)
           .toList();
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<List<EvalQuestionItem>> listEvalQuestions({
+    String? split,
+    String? category,
+  }) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/admin/evaluation/questions',
+        queryParameters: <String, dynamic>{
+          'split': ?split,
+          'category': ?category,
+        },
+      );
+      final map = await _requireJsonMap(res);
+      final rawList = (map['questions'] as List<dynamic>?) ?? const [];
+      return rawList
+          .whereType<Map<String, dynamic>>()
+          .map(EvalQuestionItem.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<EvalQuestionItem> createEvalQuestion({
+    required String category,
+    required String product,
+    required String version,
+    required String symptom,
+    required String questionText,
+    required String expectedChecks,
+    String? expectedSource,
+    required bool isUnsupported,
+    String split = 'test',
+  }) async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/admin/evaluation/questions',
+        data: <String, dynamic>{
+          'category': category,
+          'product': product.trim(),
+          'version': version.trim().isEmpty ? 'unversioned' : version.trim(),
+          'symptom': symptom.trim(),
+          'questionText': questionText.trim(),
+          'expectedChecks': expectedChecks.trim(),
+          if (expectedSource != null && expectedSource.trim().isNotEmpty)
+            'expectedSource': expectedSource.trim(),
+          'isUnsupported': isUnsupported,
+          'split': split,
+        },
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['question'];
+      if (raw is Map<String, dynamic>) {
+        return EvalQuestionItem.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Question creation response missing payload.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<List<EvalRunItem>> listEvalRuns() async {
+    try {
+      final res = await _dio.get<dynamic>('/admin/evaluation/runs');
+      final map = await _requireJsonMap(res);
+      final rawList = (map['runs'] as List<dynamic>?) ?? const [];
+      return rawList
+          .whereType<Map<String, dynamic>>()
+          .map(EvalRunItem.fromJson)
+          .toList();
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<EvalRunDetails> createAndExecuteEvalRun({
+    required String name,
+    required String mode,
+    String split = 'test',
+    Map<String, dynamic>? settingsJson,
+  }) async {
+    try {
+      final mergedSettings = <String, dynamic>{
+        'split': split,
+        ...?settingsJson,
+      };
+      final createRes = await _dio.post<dynamic>(
+        '/admin/evaluation/runs',
+        data: <String, dynamic>{
+          'name': name.trim(),
+          'mode': mode,
+          'settingsJson': mergedSettings,
+        },
+      );
+      final createMap = await _requireJsonMap(createRes);
+      final rawCreatedRun = createMap['run'];
+      if (rawCreatedRun is! Map<String, dynamic>) {
+        throw const ApiFailure(
+          kind: ApiFailureKind.serverError,
+          message: 'Evaluation run creation missing run payload.',
+        );
+      }
+      final createdRun = EvalRunItem.fromJson(rawCreatedRun);
+      final execRes = await _dio.post<dynamic>(
+        '/admin/evaluation/runs/${createdRun.id}/execute',
+        options: Options(receiveTimeout: const Duration(minutes: 10)),
+      );
+      final execMap = await _requireJsonMap(execRes);
+      return _parseEvalRunDetails(execMap);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<EvalRunDetails> fetchEvalRunResults(String runId) async {
+    try {
+      final res = await _dio.get<dynamic>(
+        '/admin/evaluation/runs/$runId/results',
+      );
+      final map = await _requireJsonMap(res);
+      return _parseEvalRunDetails(map);
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  EvalRunDetails _parseEvalRunDetails(Map<String, dynamic> map) {
+    final rawRun = map['run'];
+    final rawSummary = map['summary'];
+    if (rawRun is! Map<String, dynamic>) {
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Evaluation run response missing run payload.',
+      );
+    }
+    final rawResults = (map['results'] as List<dynamic>?) ?? const [];
+    final results = rawResults
+        .whereType<Map<String, dynamic>>()
+        .map(EvalResultItem.fromJson)
+        .toList();
+    final summary = rawSummary is Map<String, dynamic>
+        ? EvalRunSummary.fromJson(rawSummary)
+        : rawRun['summary'] is Map<String, dynamic>
+        ? EvalRunSummary.fromJson(rawRun['summary'] as Map<String, dynamic>)
+        : const EvalRunSummary(
+            totalQuestions: 0,
+            supportableQuestions: 0,
+            unsupportedQuestions: 0,
+            errorCount: 0,
+            hitAtKCount: 0,
+            refusalTotal: 0,
+            refusalCorrectCount: 0,
+            humanScores: EvalScoreGroup(count: 0, scoredResultsCount: 0),
+            aiJudgeScores: EvalScoreGroup(count: 0, scoredResultsCount: 0),
+            failureBreakdown: <String, int>{},
+          );
+    return EvalRunDetails(
+      run: EvalRunItem.fromJson(rawRun).copyWith(summary: summary),
+      results: results,
+      summary: summary,
+    );
+  }
+
+  @override
+  Future<EvalScoreItem> submitEvalScore({
+    required String resultId,
+    required int correctness,
+    required int clarity,
+    String? notes,
+  }) async {
+    try {
+      final res = await _dio.post<dynamic>(
+        '/admin/evaluation/results/$resultId/scores',
+        data: <String, dynamic>{
+          'correctness': correctness,
+          'clarity': clarity,
+          if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+        },
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['score'];
+      if (raw is Map<String, dynamic>) {
+        return EvalScoreItem.fromJson(raw);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Score submission response missing score payload.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<EvalResultItem> updateEvalResultFailureLabel({
+    required String resultId,
+    String? failureLabel,
+  }) async {
+    try {
+      final res = await _dio.patch<dynamic>(
+        '/admin/evaluation/results/$resultId',
+        data: <String, dynamic>{'failureLabel': failureLabel},
+      );
+      final map = await _requireJsonMap(res);
+      final raw = map['result'];
+      if (raw is Map<String, dynamic>) {
+        final normalized = Map<String, dynamic>.from(raw);
+        return EvalResultItem.fromJson(normalized);
+      }
+      throw const ApiFailure(
+        kind: ApiFailureKind.serverError,
+        message: 'Failure label update response missing payload.',
+      );
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<String> exportEvalRunCsv(String runId) async {
+    try {
+      final res = await _dio.get<String>(
+        '/admin/evaluation/runs/$runId/export',
+        options: Options(responseType: ResponseType.plain),
+      );
+      return res.data ?? '';
+    } on DioException catch (e) {
+      throw _mapDioException(e);
+    }
+  }
+
+  @override
+  Future<String> exportEvalSummaryCsv() async {
+    try {
+      final res = await _dio.get<String>(
+        '/admin/evaluation/runs/export-summary',
+        options: Options(responseType: ResponseType.plain),
+      );
+      return res.data ?? '';
     } on DioException catch (e) {
       throw _mapDioException(e);
     }

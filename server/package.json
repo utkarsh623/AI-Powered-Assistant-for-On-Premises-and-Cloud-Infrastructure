@@ -21,7 +21,8 @@
     "openapi:sync": "tsx scripts/export-openapi.ts",
     "ingest": "tsx scripts/ingest.ts",
     "coverage": "tsx scripts/coverage.ts",
-    "benchmark:retrieval": "tsx scripts/benchmark-retrieval.ts"
+    "benchmark:retrieval": "tsx scripts/benchmark-retrieval.ts",
+    "eval": "tsx scripts/run-eval.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

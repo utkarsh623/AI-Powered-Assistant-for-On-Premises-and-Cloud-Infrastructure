@@ -96,3 +96,13 @@
   2. Add `GET /api/v1/admin/feedback` (joining `feedback` with `messages` metadata such as `mode`, `status`, `model`, and `citations_verified`) behind `requireAdmin` and document it in `docs/openapi.yaml`.
   3. Scroll header/banners and tab filter bars cleanly inside `AdminScreen` so compact screens remain overflow-free even at `2.0x` text scaling.
 - **Consequences:** Identical upload and administration workflows on Web and Android, end-to-end admin widget/API test coverage, and accessible layout behavior across compact and desktop viewports.
+
+## ADR-016: Phase 9 Evaluation Pipeline, Human/AI Score Isolation, and Sandboxed Chunk-Size Tuning
+- **Date:** 2026-12-13
+- **Context:** Phase 9 requires running the exact 30-question test split (`10 setup`, `10 troubleshooting`, `5 error_message`, `5 unsupported`) across `keyword`, `llm_only`, and `hybrid` (RAG), comparing `semantic` vs. `hybrid` and multiple chunk sizes on a separate tuning split, supporting two independent human reviewers (`0/1/2` correctness and clarity) while strictly separating AI-judge scores, and preventing synthetic thesis numbers.
+- **Decision:**
+  1. Compute claim-by-claim citation support deterministically (`evaluateClaimCitationSupport`) by isolating substantive prose claims (outside `## Sources` and fenced code wrappers) and checking both `[S#]` citation presence and token overlap against the cited chunk text.
+  2. Enforce `is_ai_judge` isolation at both aggregation (`EvalRunSummary.humanScores` vs. `aiJudgeScores`), CSV exports (`export.ts`), and Flutter UI cards (`EvaluationScreen`), allowing multiple authenticated human reviewers per result via Postgres `unique (result_id, reviewer_id, is_ai_judge)`.
+  3. Execute chunk-size (`250`, `450`, `750` token) and `semantic` vs. `hybrid` tuning comparisons using an isolated in-memory vector corpus (`createIsolatedChunkRetriever`) with live embeddings (`GeminiEmbeddingProvider.embedBatch`) rather than overwriting production Postgres `chunks`.
+  4. Require live `SUPABASE_*` and `GEMINI_API_KEY` credentials in `npm run eval` (no fake metric generation) and always persist failed/error results with 6 taxonomy failure labels (`missing_source`, `irrelevant_retrieval`, `ambiguous_query`, `outdated_document`, `unsupported_inference`, `unclear_instructions`).
+- **Consequences:** One reproducible CLI command (`cd server; npm run eval`) and Admin UI flow run end-to-end evaluations cleanly without contaminating chat history, human scores, or production chunk indexes.

@@ -8,6 +8,8 @@ import { parse as parseYaml } from 'yaml';
 import { createApp } from '../src/app.js';
 import type { AppEnv } from '../src/config/env.js';
 import { openApiSpec } from '../src/config/openapi.js';
+import type { AnswerProvider } from '../src/rag/llm.js';
+import type { RetrieverLike } from '../src/services/groundedChat.js';
 import { type ChatResponder, UnconfiguredChatResponder } from '../src/services/chat.js';
 import type { SupabaseClientFactory } from '../src/services/supabase.js';
 import { createLogger } from '../src/utils/logger.js';
@@ -271,7 +273,7 @@ function buildFakeClient(
 
   const createTableQuery = (table: keyof MemoryStore) => {
     let op: 'select' | 'insert' | 'update' | 'upsert' | 'delete' = 'select';
-    let payload: Row = {};
+    let payload: Row | Row[] = {};
     let headOnly = false;
     let countMode = false;
     const filters: Array<(r: Row) => boolean> = [];
@@ -283,6 +285,23 @@ function buildFakeClient(
       const now = new Date().toISOString();
 
       if (op === 'insert') {
+        if (Array.isArray(payload)) {
+          const inserted = payload.map((item) => {
+            const newRow: Row = {
+              id: nextUuid(),
+              created_at: now,
+              updated_at: now,
+              ...item,
+            };
+            tableRows.push(newRow);
+            return newRow;
+          });
+          return {
+            data: expectSingle === 'none' ? inserted : (inserted[0] ?? null),
+            error: null,
+            count: inserted.length,
+          };
+        }
         const newRow: Row = {
           id: nextUuid(),
           created_at: now,
@@ -294,29 +313,45 @@ function buildFakeClient(
       }
 
       if (op === 'upsert') {
-        const existingIdx = tableRows.findIndex((r) =>
-          table === 'feedback'
-            ? r.message_id === payload.message_id && r.user_id === payload.user_id
-            : r.result_id === payload.result_id &&
-              r.reviewer_id === payload.reviewer_id &&
-              r.is_ai_judge === payload.is_ai_judge
-        );
-        if (existingIdx >= 0) {
-          const updated = { ...tableRows[existingIdx], ...payload, updated_at: now };
-          tableRows[existingIdx] = updated;
-          return { data: updated, error: null };
+        const items = Array.isArray(payload) ? payload : [payload];
+        const savedRows: Row[] = [];
+        for (const item of items) {
+          const existingIdx = tableRows.findIndex((r) => {
+            if (table === 'feedback') {
+              return r.message_id === item.message_id && r.user_id === item.user_id;
+            }
+            if (table === 'eval_results') {
+              return r.run_id === item.run_id && r.question_id === item.question_id;
+            }
+            return (
+              r.result_id === item.result_id &&
+              r.reviewer_id === item.reviewer_id &&
+              r.is_ai_judge === item.is_ai_judge
+            );
+          });
+          if (existingIdx >= 0) {
+            const updated = { ...tableRows[existingIdx], ...item, updated_at: now };
+            tableRows[existingIdx] = updated;
+            savedRows.push(updated);
+          } else {
+            const inserted = { id: nextUuid(), created_at: now, updated_at: now, ...item };
+            tableRows.push(inserted);
+            savedRows.push(inserted);
+          }
         }
-        const inserted = { id: nextUuid(), created_at: now, updated_at: now, ...payload };
-        tableRows.push(inserted);
-        return { data: inserted, error: null };
+        return {
+          data: Array.isArray(payload) && expectSingle === 'none' ? savedRows : savedRows[0],
+          error: null,
+        };
       }
 
       const visible = applyVisibility(table, tableRows);
       let matched = visible.filter((row) => filters.every((fn) => fn(row)));
 
       if (op === 'update') {
+        const patch = Array.isArray(payload) ? (payload[0] ?? {}) : payload;
         for (const m of matched) {
-          Object.assign(m, payload, { updated_at: now });
+          Object.assign(m, patch, { updated_at: now });
         }
       } else if (op === 'delete') {
         for (const m of matched) {
@@ -368,7 +403,7 @@ function buildFakeClient(
         if (opts?.count === 'exact') countMode = true;
         return builder;
       },
-      insert(row: Row) {
+      insert(row: Row | Row[]) {
         op = 'insert';
         payload = row;
         return builder;
@@ -378,7 +413,7 @@ function buildFakeClient(
         payload = row;
         return builder;
       },
-      upsert(row: Row) {
+      upsert(row: Row | Row[]) {
         op = 'upsert';
         payload = row;
         return builder;
@@ -389,6 +424,11 @@ function buildFakeClient(
       },
       eq(col: string, val: unknown) {
         filters.push((r) => r[col] === val);
+        return builder;
+      },
+      in(col: string, vals: unknown[]) {
+        const allowed = new Set(vals);
+        filters.push((r) => allowed.has(r[col]));
         return builder;
       },
       gte(col: string, val: string) {
@@ -842,5 +882,158 @@ describe('Phase 3 Express API and Authentication', () => {
     const yamlObj = parseYaml(readFileSync(yamlPath, 'utf8'));
     expect(yamlObj).toEqual(openApiSpec);
     expect(specRes.body).toEqual(openApiSpec);
+  });
+
+  it('supports bulk question import, run execution, failure labelling, summary CSV export, and separated human vs AI scores', async () => {
+    const store = createTestStore();
+    store.eval_scores.push({
+      id: '99999999-aaaa-4aaa-8aaa-999999999999',
+      result_id: IDS.evalRes1,
+      reviewer_id: IDS.admin,
+      correctness: 1,
+      clarity: 1,
+      notes: 'Synthetic AI judge score',
+      is_ai_judge: true,
+      created_at: new Date().toISOString(),
+    });
+
+    const mockRetriever: RetrieverLike = {
+      async retrieve() {
+        return {
+          chunks: [
+            {
+              chunkId: IDS.chunkReady,
+              documentId: IDS.docReady,
+              documentTitle: 'Windows DNS Troubleshooting Guide',
+              sourceUrl: 'https://learn.microsoft.com/en-us/windows-server/',
+              product: 'Windows Server',
+              version: '2022',
+              docType: 'html',
+              retrievedAt: new Date().toISOString(),
+              position: 0,
+              headingPath: 'DNS > Forwarders',
+              content: 'Run Resolve-DnsName against your forwarder on port 53 to check resolution.',
+              tokenCount: 15,
+              semanticScore: 0.9,
+              ftsScore: 0.85,
+              exactScore: 0.8,
+              rrfScore: 0.04,
+            },
+          ],
+          evidenceScore: 0.88,
+          versionWarnings: [],
+          totalContextTokens: 15,
+          droppedDuplicates: 0,
+          mode: 'hybrid',
+          candidateCount: 1,
+          signals: {
+            originalQuery: 'DNS forwarders check',
+            normalizedQuery: 'DNS forwarders check',
+            exactTerms: [],
+            errorCodes: [],
+            eventIds: [],
+            ports: ['53'],
+            hostRoles: [],
+          },
+        };
+      },
+    };
+
+    const mockAnswerProvider: AnswerProvider = {
+      modelName: 'gemini-3.8-flash-eval-stub',
+      async *streamAnswer() {
+        yield {
+          type: 'delta',
+          text: '## Summary\nRun Resolve-DnsName against your forwarder on port 53 to verify resolution [S1].',
+        };
+        yield { type: 'done', finishReason: 'STOP' };
+      },
+    };
+
+    const { factory } = createFakeFactory(store);
+    const app = createApp({
+      env: baseEnv,
+      supabaseFactory: factory,
+      retriever: mockRetriever,
+      answerProvider: mockAnswerProvider,
+    });
+
+    // Bulk import deduplicates existing questions by split + text
+    const importRes = await request(app)
+      .post('/api/v1/admin/evaluation/questions/import')
+      .set('Authorization', 'Bearer token-admin')
+      .send({
+        questions: [
+          {
+            category: 'setup',
+            product: 'Windows Server',
+            version: '2022',
+            symptom: 'DNS setup needed',
+            questionText: 'How do I check DNS forwarders on Windows Server 2022?',
+            expectedChecks: 'Check Resolve-DnsName against forwarders on port 53',
+            expectedSource: 'https://learn.microsoft.com/en-us/windows-server/',
+            isUnsupported: false,
+            split: 'test',
+          },
+        ],
+      });
+    expect(importRes.status).toBe(201);
+    expect(importRes.body.importedCount + importRes.body.skippedCount).toBe(1);
+
+    const createRunRes = await request(app)
+      .post('/api/v1/admin/evaluation/runs')
+      .set('Authorization', 'Bearer token-admin')
+      .send({
+        name: 'Phase 9 API Run',
+        mode: 'hybrid',
+        settingsJson: { split: 'test', topK: 5 },
+      });
+    expect(createRunRes.status).toBe(202);
+    const runId = createRunRes.body.run.id as string;
+
+    const execRes = await request(app)
+      .post(`/api/v1/admin/evaluation/runs/${runId}/execute`)
+      .set('Authorization', 'Bearer token-admin');
+    expect(execRes.status).toBe(200);
+    expect(execRes.body.run.status).toBe('completed');
+    expect(execRes.body.summary.hitRateAtK).toBe(1);
+    expect(execRes.body.summary.meanCitationSupportRate).toBe(1);
+
+    const listRunsRes = await request(app)
+      .get('/api/v1/admin/evaluation/runs')
+      .set('Authorization', 'Bearer token-admin');
+    expect(listRunsRes.status).toBe(200);
+    const baselineRun = (
+      listRunsRes.body.runs as Array<{ id: string; summary: Record<string, unknown> }>
+    ).find((r) => r.id === IDS.evalRun1);
+    expect(baselineRun?.summary.aiJudgeScores).toEqual({
+      scoreCount: 1,
+      scoredResultsCount: 1,
+      avgCorrectness: 1,
+      avgClarity: 1,
+    });
+    expect(baselineRun?.summary.humanScores).toEqual({
+      reviewCount: 0,
+      scoredResultsCount: 0,
+      avgCorrectness: null,
+      avgClarity: null,
+    });
+
+    const patchRes = await request(app)
+      .patch(`/api/v1/admin/evaluation/results/${IDS.evalRes1}`)
+      .set('Authorization', 'Bearer token-admin')
+      .send({ failureLabel: 'unclear_instructions' });
+    expect(patchRes.status).toBe(200);
+    expect(patchRes.body.result.failure_label).toBe('unclear_instructions');
+
+    const summaryCsvRes = await request(app)
+      .get('/api/v1/admin/evaluation/runs/export-summary')
+      .set('Authorization', 'Bearer token-admin');
+    expect(summaryCsvRes.status).toBe(200);
+    expect(summaryCsvRes.headers['content-type']).toContain('text/csv');
+    expect(summaryCsvRes.text).toContain(
+      'human_correctness_avg,human_clarity_avg,ai_judge_score_count'
+    );
+    expect(summaryCsvRes.text).toContain('Phase 9 API Run');
   });
 });

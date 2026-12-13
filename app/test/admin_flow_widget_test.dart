@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:infra_assist/core/config/app_config.dart';
 import 'package:infra_assist/core/models/admin_models.dart';
 import 'package:infra_assist/core/models/api_models.dart';
+import 'package:infra_assist/core/models/evaluation_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/features/admin/admin_controller.dart';
@@ -412,6 +413,60 @@ class _AdminFakeApiClient implements InfraApiClient {
         .where((f) => rating == null || f.rating == rating)
         .toList();
   }
+
+  @override
+  Future<List<EvalQuestionItem>> listEvalQuestions({
+    String? split,
+    String? category,
+  }) async => const <EvalQuestionItem>[];
+
+  @override
+  Future<EvalQuestionItem> createEvalQuestion({
+    required String category,
+    required String product,
+    required String version,
+    required String symptom,
+    required String questionText,
+    required String expectedChecks,
+    String? expectedSource,
+    required bool isUnsupported,
+    String split = 'test',
+  }) => throw UnimplementedError();
+
+  @override
+  Future<List<EvalRunItem>> listEvalRuns() async => const <EvalRunItem>[];
+
+  @override
+  Future<EvalRunDetails> createAndExecuteEvalRun({
+    required String name,
+    required String mode,
+    String split = 'test',
+    Map<String, dynamic>? settingsJson,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<EvalRunDetails> fetchEvalRunResults(String runId) =>
+      throw UnimplementedError();
+
+  @override
+  Future<EvalScoreItem> submitEvalScore({
+    required String resultId,
+    required int correctness,
+    required int clarity,
+    String? notes,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<EvalResultItem> updateEvalResultFailureLabel({
+    required String resultId,
+    String? failureLabel,
+  }) => throw UnimplementedError();
+
+  @override
+  Future<String> exportEvalRunCsv(String runId) async => '';
+
+  @override
+  Future<String> exportEvalSummaryCsv() async => '';
 
   @override
   Future<List<ConversationSummary>> listConversations({

@@ -110,9 +110,13 @@ export const createEvalQuestionSchema = z.object({
   symptom: z.string().trim().min(2).max(1000),
   questionText: z.string().trim().min(5).max(2000),
   expectedChecks: z.string().trim().min(2).max(4000),
-  expectedSource: z.string().trim().min(1).max(500).optional(),
+  expectedSource: z.string().trim().min(1).max(500).nullable().optional(),
   isUnsupported: z.boolean().default(false),
   split: z.enum(['test', 'tuning']).default('test'),
+});
+
+export const importEvalQuestionsSchema = z.object({
+  questions: z.array(createEvalQuestionSchema).min(1).max(100),
 });
 
 export const createEvalRunSchema = z.object({
@@ -127,6 +131,19 @@ export const createEvalScoreSchema = z.object({
   correctness: z.number().int().min(0).max(2),
   clarity: z.number().int().min(0).max(2),
   notes: z.string().trim().max(2000).optional(),
+});
+
+export const evalFailureLabelSchema = z.enum([
+  'missing_source',
+  'irrelevant_retrieval',
+  'ambiguous_query',
+  'outdated_document',
+  'unsupported_inference',
+  'unclear_instructions',
+]);
+
+export const updateEvalResultSchema = z.object({
+  failureLabel: evalFailureLabelSchema.nullable(),
 });
 
 export const analyzeLogsSchema = z.object({

@@ -6,6 +6,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:infra_assist/core/config/app_config.dart';
 import 'package:infra_assist/core/models/admin_models.dart';
+import 'package:infra_assist/core/models/evaluation_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
@@ -390,6 +391,163 @@ void main() {
         expect(feedback.first.rating, -1);
         expect(feedback.first.comment, 'Missing port 53 TCP check.');
         expect(feedback.first.citationsVerified, isTrue);
+      },
+    );
+
+    test(
+      'executes evaluation runs, parses separate human vs AI scores, updates failure labels, and exports CSV',
+      () async {
+        final dio = Dio(BaseOptions(baseUrl: 'http://localhost:8080/api/v1'));
+        dio.httpClientAdapter = _MockDioAdapter((options, _, _) async {
+          if (options.path == '/admin/evaluation/runs' &&
+              options.method == 'POST') {
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'run': <String, dynamic>{
+                  'id': 'run-1',
+                  'name': 'Hybrid Thesis Run',
+                  'mode': 'hybrid',
+                  'chat_model': 'gemini-3.8-flash',
+                  'embed_model': 'gemini-embedding-2',
+                  'settings_json': <String, dynamic>{'split': 'test'},
+                  'status': 'running',
+                },
+              }),
+              202,
+              headers: <String, List<String>>{
+                'content-type': <String>['application/json'],
+              },
+            );
+          }
+
+          if (options.path == '/admin/evaluation/runs/run-1/execute') {
+            return ResponseBody.fromString(
+              jsonEncode(<String, dynamic>{
+                'run': <String, dynamic>{
+                  'id': 'run-1',
+                  'name': 'Hybrid Thesis Run',
+                  'mode': 'hybrid',
+                  'chat_model': 'gemini-3.8-flash',
+                  'embed_model': 'gemini-embedding-2',
+                  'settings_json': <String, dynamic>{'split': 'test'},
+                  'status': 'completed',
+                },
+                'summary': <String, dynamic>{
+                  'totalQuestions': 2,
+                  'supportableQuestions': 1,
+                  'unsupportedQuestions': 1,
+                  'errorCount': 0,
+                  'hitAtKCount': 1,
+                  'hitRateAtK': 1.0,
+                  'mrr': 1.0,
+                  'meanCitationSupportRate': 0.9,
+                  'refusalTotal': 1,
+                  'refusalCorrectCount': 1,
+                  'correctRefusalRate': 1.0,
+                  'medianLatencyMs': 320,
+                  'p95LatencyMs': 480,
+                  'humanScores': <String, dynamic>{
+                    'reviewCount': 2,
+                    'scoredResultsCount': 1,
+                    'avgCorrectness': 1.5,
+                    'avgClarity': 2.0,
+                  },
+                  'aiJudgeScores': <String, dynamic>{
+                    'scoreCount': 1,
+                    'scoredResultsCount': 1,
+                    'avgCorrectness': 1.0,
+                    'avgClarity': 1.0,
+                  },
+                  'failureBreakdown': <String, dynamic>{
+                    'missing_source': 0,
+                    'irrelevant_retrieval': 0,
+                    'ambiguous_query': 0,
+                    'outdated_document': 0,
+                    'unsupported_inference': 0,
+                    'unclear_instructions': 1,
+                  },
+                },
+                'results': <Map<String, dynamic>>[
+                  <String, dynamic>{
+                    'id': 'res-1',
+                    'run_id': 'run-1',
+                    'question_id': 'q-1',
+                    'answer': 'Run Resolve-DnsName [S1].',
+                    'status': 'answered',
+                    'retrieved_chunk_ids': <String>['c-1'],
+                    'latency_ms': 320,
+                    'hit_at_k': true,
+                    'mrr': 1.0,
+                    'citation_support_rate': 0.9,
+                    'refusal_correct': true,
+                    'failure_label': 'unclear_instructions',
+                    'eval_questions': <String, dynamic>{
+                      'category': 'setup',
+                      'product': 'Windows Server',
+                      'version': '2022',
+                      'question_text': 'How to verify DNS?',
+                      'is_unsupported': false,
+                      'split': 'test',
+                    },
+                    'eval_scores': <Map<String, dynamic>>[
+                      <String, dynamic>{
+                        'id': 'sc-h',
+                        'reviewer_id': 'u-1',
+                        'correctness': 2,
+                        'clarity': 2,
+                        'is_ai_judge': false,
+                      },
+                      <String, dynamic>{
+                        'id': 'sc-ai',
+                        'reviewer_id': 'u-1',
+                        'correctness': 1,
+                        'clarity': 1,
+                        'is_ai_judge': true,
+                      },
+                    ],
+                  },
+                ],
+              }),
+              200,
+              headers: <String, List<String>>{
+                'content-type': <String>['application/json'],
+              },
+            );
+          }
+
+          if (options.path == '/admin/evaluation/runs/export-summary') {
+            return ResponseBody.fromString(
+              'run_id,run_name,mode\r\nrun-1,Hybrid Thesis Run,hybrid',
+              200,
+              headers: <String, List<String>>{
+                'content-type': <String>['text/csv; charset=utf-8'],
+              },
+            );
+          }
+
+          throw StateError('Unexpected path ${options.path}');
+        });
+
+        final client = DioInfraApiClient(
+          config: testConfig,
+          readAccessToken: () async => 'jwt-admin',
+          dio: dio,
+        );
+
+        final details = await client.createAndExecuteEvalRun(
+          name: 'Hybrid Thesis Run',
+          mode: 'hybrid',
+          split: 'test',
+        );
+        expect(details.run.status, 'completed');
+        expect(details.summary.humanScores.avgCorrectness, 1.5);
+        expect(details.summary.aiJudgeScores.avgCorrectness, 1.0);
+        expect(details.results.first.humanScores, hasLength(1));
+        expect(details.results.first.aiJudgeScores, hasLength(1));
+
+        final csv = await client.exportEvalSummaryCsv();
+        expect(csv, contains('Hybrid Thesis Run'));
+        expect(kEvalFailureLabels, contains('missing_source'));
       },
     );
   });

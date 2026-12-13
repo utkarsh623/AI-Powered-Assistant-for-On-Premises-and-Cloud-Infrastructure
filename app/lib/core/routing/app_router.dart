@@ -7,7 +7,6 @@ import 'package:go_router/go_router.dart';
 
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/widgets/responsive_shell.dart';
-import 'package:infra_assist/features/admin/admin_placeholder_screen.dart';
 import 'package:infra_assist/features/admin/admin_screen.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
 import 'package:infra_assist/features/auth/login_screen.dart';
@@ -15,6 +14,7 @@ import 'package:infra_assist/features/auth/reset_password_screen.dart';
 import 'package:infra_assist/features/auth/signup_screen.dart';
 import 'package:infra_assist/features/auth/splash_screen.dart';
 import 'package:infra_assist/features/chat/chat_screen.dart';
+import 'package:infra_assist/features/evaluation/evaluation_screen.dart';
 import 'package:infra_assist/features/history/history_screen.dart';
 import 'package:infra_assist/features/sources/source_detail_screen.dart';
 
@@ -124,12 +124,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/evaluation',
-            builder: (context, state) => const PhasePlaceholderScreen(
-              title: 'Thesis Evaluation Dashboard',
-              phaseLabel: 'Scheduled for Phase 9',
-              description:
-                  'Benchmark runs across keyword, LLM-only, semantic, and hybrid modes with metrics and CSV export will arrive in Phase 9.',
-            ),
+            builder: (context, state) => const EvaluationScreen(),
           ),
         ],
       ),

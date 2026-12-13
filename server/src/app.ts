@@ -95,6 +95,8 @@ export function createApp(deps: AppDependencies): Express {
       chatResponder,
       logAnalyzer,
       ...(deps.embedder !== undefined ? { embedder: deps.embedder } : {}),
+      ...(deps.answerProvider !== undefined ? { answerProvider: deps.answerProvider } : {}),
+      ...(deps.retriever !== undefined ? { retriever: deps.retriever } : {}),
       rateLimits: {
         api: apiRateLimit,
         chat: chatRateLimit,
