@@ -74,6 +74,13 @@
 - Built Riverpod `AdminController` (`lib/features/admin/admin_controller.dart`), `AdminScreen` (`lib/features/admin/admin_screen.dart`), and dialog workflows (`lib/features/admin/widgets/admin_dialogs.dart`) wired at `/admin` in `app_router.dart` (`AdminScreen` guarded by `isAdmin`).
 - Verified server checks (`format:check`, `lint`, `typecheck`, Vitest `40` tests, `tsc` build) and Flutter checks (`dart format --output=none --set-exit-if-changed`, `flutter analyze` `0` issues, `15/15` Flutter tests including `admin_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live end-to-end document upload/indexing verification against Supabase Storage/Postgres and Gemini API awaits `server/.env` and `app/env.json`.)*
 
+### Phase 9: Evaluation (Implementation & Offline Test Suite Complete; Live Benchmark Run Pending `.env` & Review)
+- Authored 30 reviewed held-out test questions (`10 setup`, `10 troubleshooting`, `5 error_message`, `5 deliberately unsupported` in `eval/questions/benchmark_30.json`), 10 non-overlapping tuning questions (`eval/questions/tuning_questions.json`), and human review table (`eval/questions/REVIEW.md`).
+- Implemented server evaluation modules (`server/src/evaluation/metrics.ts`, `runner.ts`, `suite.ts`, `export.ts`) measuring Hit@k, MRR, claim-by-claim citation support, refusal accuracy, median/p95 latency, separated human vs. AI-judge scores (`0/1/2`), 6 failure taxonomy labels, isolated chunk-size (`250`/`450`/`750` token) and `semantic` vs. `hybrid` tuning comparisons, and single-command reproduction + CSV/JSON export (`server/scripts/run-eval.ts`, `npm run eval`).
+- Extended Express admin evaluation APIs (`POST /admin/evaluation/questions/import`, `POST /admin/evaluation/runs/:id/execute`, `PATCH /admin/evaluation/results/:id`, `GET /admin/evaluation/runs/export-summary`, plus run summaries and separated AI/human columns in CSV export) and synced `docs/openapi.yaml`.
+- Added `fl_chart` (`^1.3.2`) and built `EvaluationController`, `EvaluationScreen`, `EvalQualityBarChartCard` / `EvalLatencyBarChartCard`, scoring/run/question/CSV dialogs (`app/lib/features/evaluation/`), and `/evaluation` router wiring (`app_router.dart`).
+- Verified server (`format:check`, `lint`, `typecheck`, Vitest `9` files / `45` tests, `tsc` build) and Flutter (`dart format`, `flutter analyze` `0` issues, `18/18` Flutter tests including `evaluation_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live multi-mode run `npm run eval` across Supabase `hybrid_search` + Gemini API and dual-human scoring await `server/.env` / `app/env.json` and question review sign-off.)*
+
 ---
 
 ## Upcoming Phases
@@ -87,7 +94,7 @@
 | Phase 6 | Grounded Answers | Feb 2027 | Completed (streaming, verifier & Supertest green; live `.env` stream pending) |
 | Phase 7 | Flutter App | Mar 2027 | Completed (tests, web & debug APK builds green; live E2E pending `.env`) |
 | Phase 8 | Admin Screens | Mar 2027 | Completed (server & Flutter suites + Web/APK builds green; live `.env` E2E pending) |
-| Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Pending |
+| Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Implementation & offline tests green; live `npm run eval` run pending `.env` & review |
 | Phase 10 | Log Analysis (Optional) | Apr 2027 | Pending |
 | Phase 11 | Quality and Security | May 2027 | Pending |
 | Phase 12 | Deployment | May 2027 | Pending |
