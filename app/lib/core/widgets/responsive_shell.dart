@@ -1,0 +1,169 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
+
+import 'package:infra_assist/core/theme/app_theme.dart';
+import 'package:infra_assist/features/auth/auth_repository.dart';
+
+class _NavTarget {
+  const _NavTarget({
+    required this.path,
+    required this.label,
+    required this.icon,
+  });
+
+  final String path;
+  final String label;
+  final IconData icon;
+}
+
+class ResponsiveShell extends ConsumerWidget {
+  const ResponsiveShell({
+    required this.currentPath,
+    required this.child,
+    super.key,
+  });
+
+  final String currentPath;
+  final Widget child;
+
+  static const double kDesktopMinWidth = 760.0;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final authState = ref.watch(authControllerProvider);
+    final themeMode = ref.watch(themeModeProvider);
+    final isDark =
+        themeMode == ThemeMode.dark ||
+        (themeMode == ThemeMode.system &&
+            MediaQuery.platformBrightnessOf(context) == Brightness.dark);
+
+    final targets = <_NavTarget>[
+      const _NavTarget(
+        path: '/chat',
+        label: 'Ask Assistant',
+        icon: Icons.chat_bubble_outline_rounded,
+      ),
+      const _NavTarget(
+        path: '/history',
+        label: 'History',
+        icon: Icons.history_rounded,
+      ),
+      if (authState.isAdmin) ...[
+        const _NavTarget(
+          path: '/admin',
+          label: 'Sources (Admin)',
+          icon: Icons.admin_panel_settings_outlined,
+        ),
+        const _NavTarget(
+          path: '/evaluation',
+          label: 'Evaluation',
+          icon: Icons.assessment_outlined,
+        ),
+      ],
+    ];
+
+    var selectedIndex = targets.indexWhere(
+      (t) => currentPath.startsWith(t.path),
+    );
+    if (selectedIndex < 0) {
+      selectedIndex = 0;
+    }
+
+    final userLabel =
+        authState.profileBundle?.user.name ?? authState.email ?? 'Operator';
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final isWide = constraints.maxWidth >= kDesktopMinWidth;
+
+        return Scaffold(
+          appBar: AppBar(
+            title: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.dns_rounded, size: 22),
+                SizedBox(width: 8),
+                Flexible(
+                  child: Text('InfraAssist', overflow: TextOverflow.ellipsis),
+                ),
+              ],
+            ),
+            actions: [
+              if (isWide)
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  child: Center(
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 200),
+                      child: Text(
+                        authState.isAdmin ? '$userLabel (Admin)' : userLabel,
+                        overflow: TextOverflow.ellipsis,
+                        style: Theme.of(context).textTheme.labelLarge,
+                      ),
+                    ),
+                  ),
+                ),
+              IconButton(
+                tooltip: isDark
+                    ? 'Switch to light theme'
+                    : 'Switch to dark theme',
+                onPressed: () => ref
+                    .read(themeModeProvider.notifier)
+                    .toggleLightDark(MediaQuery.platformBrightnessOf(context)),
+                icon: Icon(
+                  isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
+                ),
+              ),
+              IconButton(
+                tooltip: 'Sign out',
+                onPressed: () =>
+                    ref.read(authControllerProvider.notifier).signOut(),
+                icon: const Icon(Icons.logout_rounded),
+              ),
+              const SizedBox(width: 4),
+            ],
+          ),
+          body: FocusTraversalGroup(
+            child: isWide
+                ? Row(
+                    children: [
+                      FocusTraversalGroup(
+                        child: NavigationRail(
+                          selectedIndex: selectedIndex,
+                          labelType: NavigationRailLabelType.all,
+                          onDestinationSelected: (idx) =>
+                              context.go(targets[idx].path),
+                          destinations: <NavigationRailDestination>[
+                            for (final target in targets)
+                              NavigationRailDestination(
+                                icon: Icon(target.icon),
+                                label: Text(target.label),
+                              ),
+                          ],
+                        ),
+                      ),
+                      const VerticalDivider(width: 1),
+                      Expanded(child: child),
+                    ],
+                  )
+                : child,
+          ),
+          bottomNavigationBar: isWide
+              ? null
+              : NavigationBar(
+                  selectedIndex: selectedIndex,
+                  onDestinationSelected: (idx) => context.go(targets[idx].path),
+                  destinations: <NavigationDestination>[
+                    for (final target in targets)
+                      NavigationDestination(
+                        icon: Icon(target.icon),
+                        label: target.label,
+                      ),
+                  ],
+                ),
+        );
+      },
+    );
+  }
+}

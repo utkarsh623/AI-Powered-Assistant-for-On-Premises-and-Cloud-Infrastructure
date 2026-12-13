@@ -66,6 +66,19 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [onyx-dot-app/onyx](https://github.com/onyx-dot-app/onyx) | ~33.8k | MIT (Community Edition) | Inline `[S1]`, `[S2]` source citation binding and post-stream citation verification pattern. |
 | [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries) | ~34k | CC-BY-SA-4.0 (conceptual guidance only; zero code copied) | LLM Prompt Injection Prevention guidance (`LLM01`): strict data/instruction delimiter isolation, anti-hijack detection, and output filtering. |
 
+## Phase 7 Repositories & Packages
+
+| Repository / Package | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [flutter/flutter](https://github.com/flutter/flutter) | ~181k | BSD-3-Clause | Material 3 theming, `LayoutBuilder` responsive shell, `Semantics`, keyboard shortcuts, and text scaling support. |
+| [flutter/packages](https://github.com/flutter/packages) | ~5.3k | BSD-3-Clause | `go_router` (`17.5.0`) declarative auth guards/deep linking and `url_launcher` (`6.3.2`) external doc navigation. |
+| [rrousselGit/riverpod](https://github.com/rrousselGit/riverpod) | ~7.4k | MIT | `flutter_riverpod` (`3.3.2`) `NotifierProvider` state management and provider overrides for widget tests. |
+| [supabase/supabase-flutter](https://github.com/supabase/supabase-flutter) | ~1.0k | MIT | `supabase_flutter` (`2.18.5`) auth-only client (`signUp`, `signInWithPassword`, `resetPasswordForEmail`, `passwordRecovery`). |
+| [cfug/dio](https://github.com/cfug/dio) | ~12k | MIT | `dio` (`5.11.1`) REST client, Bearer interceptor, `CancelToken`, and IO `ResponseType.stream` SSE reading. |
+| [Zekfad/fetch_client](https://github.com/Zekfad/fetch_client) | Pub package (`1.2.1`) | ISC | Browser `fetch` `ReadableStream` adapter (`WebFetchHttpClientAdapter`) enabling incremental SSE streaming on Flutter Web. |
+| [foresightmobile/flutter_markdown_plus](https://github.com/foresightmobile/flutter_markdown_plus) | ~78 | BSD-3-Clause | `flutter_markdown_plus` (`1.1.0`) Markdown rendering with custom `MarkdownElementBuilder` for copyable command blocks. |
+| Evaluated UI references (`flyerhq/flutter_chat_ui`, `flutter/ai`, `useval/gpt_markdown`) | ~2.3k / ~300 / ~193 | MIT / BSD-3-Clause | Reviewed UX patterns cleanly; chose direct Material 3 chat + `flutter_markdown_plus` for custom citation cards and copy controls. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

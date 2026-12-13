@@ -75,3 +75,15 @@
 - **Context:** Calling an answer LLM on unsupported topics, ambiguous queries, or direct prompt-injection overrides risks hallucinated commands and wasted quota, while buffered responses degrade perceived latency.
 - **Decision:** Put text generation behind `AnswerProvider` (`GeminiAnswerProvider` using `@google/genai` `generateContentStream`), block underspecified (`needs_more_info`), low-evidence (`insufficient_evidence` below `MIN_EVIDENCE_SCORE`), and pure injection queries prior to procedure generation, wrap untrusted user/history/chunk content in sanitized XML boundaries, stream tokens live over SSE, and run deterministic post-stream `verifyCitationsAndAnswer` to remove invalid `[S#]` tags or invented URLs and persist `citations_verified` on `public.messages`.
 - **Consequences:** Real-time token streaming coexists with zero procedural hallucinations below the evidence threshold, full auditability in `message_citations`, clean error handling (timeout, 429 quota, safety block, client abort), and model swappability via `GEMINI_CHAT_MODEL`.
+
+## ADR-013: Web Fetch Adapter for Incremental Dio SSE Streaming
+- **Date:** 2026-12-13
+- **Context:** Inspecting `dio_web_adapter` (`2.2.2`) confirmed its default `BrowserHttpClientAdapter` buffers `XMLHttpRequest` until `onLoad` and emits `ResponseBody.fromBytes`, preventing live token-by-token SSE rendering in Flutter Web.
+- **Decision:** Implement a conditional Dio `HttpClientAdapter` (`web_fetch_adapter_web.dart` under `dart.library.js_interop`) backed by `fetch_client` (`RequestMode.cors`) with `CancelToken` abort propagation, while preserving standard `IOHttpClientAdapter` streaming on Android/desktop (`web_fetch_adapter_io.dart`).
+- **Consequences:** Both Web (Chrome/Wasm) and Android stream incremental SSE `meta`, `token`, `citations`, `done`, and `error` frames identically through `DioInfraApiClient`.
+
+## ADR-014: Auth-Only Supabase Usage & Stateful Dialog Lifecycle in Flutter
+- **Date:** 2026-12-13
+- **Context:** Enforcing Section 6 architecture requires isolating all RAG, conversation history, citation lookup, and feedback persistence behind Express `/api/v1`, and Riverpod 3 (`3.3.2`) moved `StateProvider` out of core into `NotifierProvider`.
+- **Decision:** Restrict `SupabaseAuthRepository` strictly to Supabase Auth (`signIn`, `signUp`, `resetPasswordForEmail` with web URL / Android `io.infraassist.app://reset-password`, `updateUser`), route all data calls through `DioInfraApiClient` using Riverpod 3 `Notifier` controllers, adapt layouts cleanly with `LayoutBuilder`, and encapsulate `AlertDialog` `TextEditingController`s inside private `StatefulWidget`s so controllers never dispose during closing route animations.
+- **Consequences:** Zero direct database calls from Flutter, zero RenderFlex overflows at `1.5x` text scaling, and clean full-flow widget testability via `ProviderScope` overrides.

@@ -61,6 +61,13 @@
 - Implemented post-stream `verifyCitationsAndAnswer` (`server/src/rag/citationVerifier.ts`) removing invalid `[S#]` markers and invented URLs while persisting `citations_verified` flags.
 - Wired `GroundedChatResponder` (`server/src/services/groundedChat.ts`) into `createApp` (`server/src/app.ts`) for streamed SSE `rag` answers (using user-scoped RLS client) and admin-only `llm_only` comparisons, synced `docs/openapi.yaml`, and verified offline Supertest coverage (`tests/groundedChat.test.ts`). *(Live Gemini API + Supabase streaming awaits `server/.env`.)*
 
+### Phase 7: Flutter App (Completed; Live Web Chrome & Physical Android E2E Run Pending `env.json` / `.env`)
+- Implemented Material 3 light/dark themes (`lib/core/theme/app_theme.dart`), responsive `LayoutBuilder` navigation shell (`lib/core/widgets/responsive_shell.dart`), and `GoRouter` auth + admin role guards (`lib/core/routing/app_router.dart`).
+- Built auth-only `SupabaseAuthRepository` and screens (`SplashScreen`, `LoginScreen`, `SignUpScreen`, `ResetPasswordScreen`) supporting Web redirect URLs and Android custom-scheme deep links (`io.infraassist.app://reset-password`) alongside `AndroidManifest.xml` `INTERNET` permission and URL launcher `<queries>`.
+- Implemented `DioInfraApiClient` (`lib/core/network/api_client.dart`) with chunk-safe `SseStreamParser` and `WebFetchHttpClientAdapter` (`fetch_client`) so SSE streaming works incrementally on Flutter Web without XHR buffering.
+- Built streaming `ChatScreen` (stop, retry, copyable fenced code blocks via `flutter_markdown_plus`, demo prompts, product/version filters, admin-only `llm_only` toggle, source cards + `SourceDetailScreen`, thumbs up/down feedback with comments), `HistoryScreen` (rename/delete dialogs), and loading/empty/error/offline/rate-limit/"server is waking up" states.
+- Audited and fixed accessibility issues across tap targets (`48x48dp`), WCAG contrast (Markdown links + outlined fields), `SelectionArea` + `Semantics` roles/headers, and `2.0x` text-scale reflow, verified via `flutter analyze` (0 issues), `10/10` widget/unit tests (`app_config_test.dart`, `widget_test.dart`, `sse_and_api_test.dart`, `app_flow_widget_test.dart` including all 4 `meetsGuideline` checks), `flutter build web` (`Wasm` dry-run green), and `flutter build apk --debug`. *(Live runtime verification against Chrome/Android hardware awaits live `server/.env` and `app/env.json`.)*
+
 ---
 
 ## Upcoming Phases
@@ -72,7 +79,7 @@
 | Phase 4 | Document Ingestion | Feb 2027 | Pipeline & tests green; live corpus index pending review & `.env` |
 | Phase 5 | Retrieval | Feb 2027 | Completed (3 modes + 12-query benchmark; `--live` pending `.env`) |
 | Phase 6 | Grounded Answers | Feb 2027 | Completed (streaming, verifier & Supertest green; live `.env` stream pending) |
-| Phase 7 | Flutter App | Mar 2027 | Pending |
+| Phase 7 | Flutter App | Mar 2027 | Completed (tests, web & debug APK builds green; live E2E pending `.env`) |
 | Phase 8 | Admin Screens | Mar 2027 | Pending |
 | Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Pending |
 | Phase 10 | Log Analysis (Optional) | Apr 2027 | Pending |

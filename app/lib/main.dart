@@ -1,43 +1,47 @@
 import 'package:flutter/material.dart';
-import 'package:infra_assist/core/config/app_config.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
 
-void main() {
+import 'package:infra_assist/core/config/app_config.dart';
+import 'package:infra_assist/core/routing/app_router.dart';
+import 'package:infra_assist/core/theme/app_theme.dart';
+import 'package:infra_assist/features/auth/auth_repository.dart';
+
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  usePathUrlStrategy();
+
   final config = AppConfig.requireFromEnvironment();
-  runApp(InfraAssistApp(config: config));
+
+  await Supabase.initialize(
+    url: config.supabaseUrl,
+    publishableKey: config.supabasePublishableKey,
+  );
+
+  runApp(
+    ProviderScope(
+      overrides: [appConfigProvider.overrideWithValue(config)],
+      child: const InfraAssistApp(),
+    ),
+  );
 }
 
-class InfraAssistApp extends StatelessWidget {
-  const InfraAssistApp({required this.config, super.key});
-
-  final AppConfig config;
+class InfraAssistApp extends ConsumerWidget {
+  const InfraAssistApp({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
+  Widget build(BuildContext context, WidgetRef ref) {
+    final router = ref.watch(goRouterProvider);
+    final themeMode = ref.watch(themeModeProvider);
+
+    return MaterialApp.router(
       title: 'InfraAssist',
-      theme: ThemeData(
-        colorScheme: ColorScheme.fromSeed(seedColor: const Color(0xFF0F4C81)),
-        useMaterial3: true,
-      ),
-      home: Scaffold(
-        appBar: AppBar(title: const Text('InfraAssist')),
-        body: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                const Text(
-                  'InfraAssist Foundation Ready',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Text('API Target: ${config.apiBaseUrl}'),
-              ],
-            ),
-          ),
-        ),
-      ),
+      debugShowCheckedModeBanner: false,
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      themeMode: themeMode,
+      routerConfig: router,
     );
   }
 }

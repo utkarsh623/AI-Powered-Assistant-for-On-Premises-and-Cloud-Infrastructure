@@ -82,3 +82,29 @@ npm run benchmark:retrieval
 # Run live against Supabase hybrid_search + Gemini embeddings (requires server/.env)
 npm run benchmark:retrieval -- --live
 ```
+
+## 7. Flutter Web & Android App (`/app`)
+Create a local untracked `app/env.json` copied from `app/env.example.json`:
+```json
+{
+  "SUPABASE_URL": "https://your-project-ref.supabase.co",
+  "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_...",
+  "API_BASE_URL": "http://localhost:8080"
+}
+```
+*(When testing Android emulator against local Express, set `API_BASE_URL` to `http://10.0.2.2:8080`.)*
+
+Add these **Redirect URLs** in **Supabase Dashboard -> Authentication -> URL Configuration**:
+- Local Web: `http://localhost:8080/auth/update-password` (or your `flutter run -d chrome --web-port=...` origin)
+- Production Web: `https://<your-firebase-site>.web.app/auth/update-password`
+- Android deep link: `io.infraassist.app://reset-password`
+
+Run tests and platform builds:
+```powershell
+cd app
+flutter analyze
+flutter test
+flutter run -d chrome --dart-define-from-file=env.json
+flutter build web --dart-define-from-file=env.json
+flutter build apk --debug --dart-define-from-file=env.json
+```
