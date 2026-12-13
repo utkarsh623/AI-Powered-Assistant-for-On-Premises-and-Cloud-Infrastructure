@@ -40,8 +40,10 @@ jobs:
       run:
         working-directory: server
     steps:
-      - name: Checkout repository
+      - name: Checkout repository with full history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -62,8 +64,14 @@ jobs:
       - name: Run TypeScript typecheck
         run: npm run typecheck
 
-      - name: Run unit and API tests
+      - name: Run unit, API, security, and concurrency tests
         run: npm test
+
+      - name: Audit production/dev dependencies
+        run: npm audit --audit-level=moderate
+
+      - name: Verify Git history secret scan
+        run: npm run audit:secrets
 
       - name: Build server
         run: npm run build
@@ -75,8 +83,10 @@ jobs:
       run:
         working-directory: app
     steps:
-      - name: Checkout repository
+      - name: Checkout repository with full history
         uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -94,8 +104,11 @@ jobs:
       - name: Run static analysis
         run: flutter analyze
 
-      - name: Run Flutter tests
+      - name: Run Flutter unit and widget tests
         run: flutter test
 
+      - name: Run Flutter E2E integration tests
+        run: flutter test integration_test/app_e2e_test.dart -d flutter-tester
+
       - name: Build Flutter Web
-        run: flutter build web --no-pub
+        run: flutter build web --no-pub --dart-define-from-file=env.example.json

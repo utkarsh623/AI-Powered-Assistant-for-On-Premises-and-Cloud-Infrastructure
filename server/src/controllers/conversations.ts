@@ -95,7 +95,8 @@ export async function listConversationMessages(req: Request, res: Response): Pro
       'id, conversation_id, role, mode, status, content, latency_ms, model, citations_verified, created_at, message_citations(id, chunk_id, citation_label, rank, score)'
     )
     .eq('conversation_id', id)
-    .order('created_at', { ascending: true });
+    .order('created_at', { ascending: true })
+    .limit(500);
 
   if (msgError) {
     throw mapSupabaseError(msgError);

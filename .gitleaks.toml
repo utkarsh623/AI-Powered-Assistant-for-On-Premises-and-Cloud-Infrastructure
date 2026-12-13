@@ -4,9 +4,21 @@ title = "InfraAssist Gitleaks Configuration"
 useDefault = true
 
 [allowlist]
-description = "Allow documentation and example template files without real credentials"
+description = "Allow env example templates and documented Phase 10 synthetic log/test placeholders only"
 paths = [
   '''^\.env\.example$''',
   '''^server/\.env\.example$''',
   '''^app/env\.example\.json$''',
+]
+regexes = [
+  '''AIzaSyDummySyntheticKeyValue1234567890abcd''',
+  '''AKIAIOSFODNN7EXAMPLE''',
+  '''ghp_SyntheticGitHubTokenValue1234567890ab''',
+  '''ghp_ExtraLeakedToken123456789012''',
+  '''ghp_SyntheticDemoToken1234567890abcd''',
+  '''sb_secret_SyntheticSupabaseKey999''',
+  '''sb_secret_test_key''',
+  '''SyntheticSasKeyValueBase64==''',
+  '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJvcCJ9\.signatureTokenPart99''',
+  '''eyJhbGciOiJIUzI1NiJ9\.eyJzdWIiOiJkZW1vIn0\.fakeSig99''',
 ]

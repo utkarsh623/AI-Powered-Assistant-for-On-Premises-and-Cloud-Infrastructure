@@ -119,23 +119,27 @@ export function createAdminDocumentsController(
       const fields = req.validatedBody as UploadDocFields;
       const service = buildIngestionService();
 
-      const outcome = await service.ingestFromBuffer({
-        filename: req.file.originalname,
-        mimeType: req.file.mimetype,
-        buffer: req.file.buffer,
-        product: fields.product,
-        version: fields.version,
-        ...(fields.title !== undefined ? { title: fields.title } : {}),
-        ...(fields.sourceUrl !== undefined ? { sourceUrl: fields.sourceUrl } : {}),
-        startedBy: auth.userId,
-        forceReindex: fields.forceReindex,
-        chunking: {
-          ...(fields.targetTokens !== undefined ? { targetTokens: fields.targetTokens } : {}),
-          ...(fields.overlapTokens !== undefined ? { overlapTokens: fields.overlapTokens } : {}),
-        },
-      });
+      try {
+        const outcome = await service.ingestFromBuffer({
+          filename: req.file.originalname,
+          mimeType: req.file.mimetype,
+          buffer: req.file.buffer,
+          product: fields.product,
+          version: fields.version,
+          ...(fields.title !== undefined ? { title: fields.title } : {}),
+          ...(fields.sourceUrl !== undefined ? { sourceUrl: fields.sourceUrl } : {}),
+          startedBy: auth.userId,
+          forceReindex: fields.forceReindex,
+          chunking: {
+            ...(fields.targetTokens !== undefined ? { targetTokens: fields.targetTokens } : {}),
+            ...(fields.overlapTokens !== undefined ? { overlapTokens: fields.overlapTokens } : {}),
+          },
+        });
 
-      res.status(outcome.action === 'skipped' ? 200 : 201).json({ ingestion: outcome });
+        res.status(outcome.action === 'skipped' ? 200 : 201).json({ ingestion: outcome });
+      } finally {
+        req.file.buffer.fill(0);
+      }
     },
 
     async importUrlDocument(req: Request, res: Response): Promise<void> {

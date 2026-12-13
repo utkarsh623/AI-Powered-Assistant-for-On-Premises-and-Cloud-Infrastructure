@@ -22,7 +22,11 @@
     "ingest": "tsx scripts/ingest.ts",
     "coverage": "tsx scripts/coverage.ts",
     "benchmark:retrieval": "tsx scripts/benchmark-retrieval.ts",
-    "eval": "tsx scripts/run-eval.ts"
+    "eval": "tsx scripts/run-eval.ts",
+    "audit:secrets": "tsx scripts/scan-secrets.ts"
+  },
+  "overrides": {
+    "css-what": "^8.1.0"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",

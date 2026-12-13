@@ -417,4 +417,64 @@ describe('Live Supabase RLS and Hybrid Search Isolation', () => {
       (filteredOut ?? []).some((row: { chunk_id: string }) => row.chunk_id === readyChunkId)
     ).toBe(false);
   });
+
+  it('blocks normal users from reading or modifying ingestion_jobs, eval_runs, eval_results, and eval_scores', async () => {
+    const { data: runRow, error: runCreateErr } = await adminUser.client
+      .from('eval_runs')
+      .insert({
+        name: `RLS Check Run ${runSuffix}`,
+        mode: 'hybrid',
+        chat_model: 'gemini-3.8-flash',
+        embed_model: 'gemini-embedding-2',
+        status: 'completed',
+        created_by: adminUser.id,
+      })
+      .select('id')
+      .single();
+    expect(runCreateErr).toBeNull();
+
+    const { data: jobRow, error: jobErr } = await adminUser.client
+      .from('ingestion_jobs')
+      .insert({
+        document_id: docReadyId,
+        status: 'completed',
+        stage: 'indexed',
+        started_by: adminUser.id,
+      })
+      .select('id')
+      .single();
+    expect(jobErr).toBeNull();
+
+    const { data: userJobs } = await userA.client
+      .from('ingestion_jobs')
+      .select('id')
+      .eq('id', jobRow!.id);
+    expect(userJobs ?? []).toHaveLength(0);
+
+    const { data: userRuns } = await userA.client
+      .from('eval_runs')
+      .select('id')
+      .eq('id', runRow!.id);
+    expect(userRuns ?? []).toHaveLength(0);
+
+    const { data: userResults } = await userA.client
+      .from('eval_results')
+      .select('id')
+      .eq('run_id', runRow!.id);
+    expect(userResults ?? []).toHaveLength(0);
+
+    const { error: userWriteScoreErr } = await userA.client.from('eval_scores').insert({
+      result_id: runRow!.id,
+      reviewer_id: userA.id,
+      correctness: 2,
+      clarity: 2,
+      is_ai_judge: false,
+    });
+    expect(userWriteScoreErr).not.toBeNull();
+
+    const { error: anonRunsErr } = await anonClient.from('eval_runs').select('id');
+    expect(anonRunsErr).not.toBeNull();
+
+    await adminServiceClient.from('eval_runs').delete().eq('id', runRow!.id);
+  });
 });

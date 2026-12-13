@@ -87,4 +87,30 @@ describe('Supabase SQL migrations audit', () => {
     expect(normalizedSql).toContain('websearch_to_tsquery');
     expect(normalizedSql).toContain('rrf_score');
   });
+
+  it('defines explicit RLS policies for every core, job, evaluation, and storage object without bypasses', () => {
+    for (const table of requiredTables) {
+      expect(normalizedSql).toContain(`on public.${table}`);
+    }
+
+    // Admin-only tables must enforce private.is_admin() across SELECT/INSERT/UPDATE/DELETE
+    for (const adminTable of [
+      'ingestion_jobs',
+      'eval_questions',
+      'eval_runs',
+      'eval_results',
+      'eval_scores',
+    ]) {
+      const pattern = new RegExp(
+        `on public\\.${adminTable}[\\s\\S]{0,180}private\\.is_admin\\(\\)`,
+        'g'
+      );
+      const matches = normalizedSql.match(pattern) ?? [];
+      expect(matches.length).toBeGreaterThanOrEqual(4);
+    }
+
+    // Ensure no blanket permissive RLS policies exist anywhere
+    expect(normalizedSql).not.toMatch(/using\s*\(\s*true\s*\)/);
+    expect(normalizedSql).not.toMatch(/with check\s*\(\s*true\s*\)/);
+  });
 });

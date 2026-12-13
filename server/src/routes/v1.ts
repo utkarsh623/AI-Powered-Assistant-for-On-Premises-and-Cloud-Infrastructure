@@ -105,7 +105,10 @@ export function createV1Router(deps: V1RouterDependencies): Router {
   });
 
   // Authenticated user routes (user-scoped Supabase client enforces RLS)
-  router.use(requireAuth, apiRateLimiter);
+  router.use(requireAuth, apiRateLimiter, (_req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+  });
 
   router.get('/me', meController);
 

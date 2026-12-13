@@ -423,14 +423,44 @@ export async function fetchOfficialDocFromUrl(input: {
     if (contentLengthHeader) {
       const declaredBytes = Number.parseInt(contentLengthHeader, 10);
       if (!Number.isNaN(declaredBytes) && declaredBytes > maxBytes) {
+        controller.abort();
         throw badRequest(`Remote document exceeds MAX_UPLOAD_MB (${input.maxUploadMb} MB)`);
       }
     }
 
-    const arrayBuf = await response.arrayBuffer();
-    const buffer = Buffer.from(arrayBuf);
-    if (buffer.length > maxBytes) {
-      throw badRequest(`Remote document exceeds MAX_UPLOAD_MB (${input.maxUploadMb} MB)`);
+    let buffer: Buffer;
+    if (response.body) {
+      const reader = response.body.getReader();
+      const chunks: Uint8Array[] = [];
+      let totalBytes = 0;
+
+      try {
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) {
+            break;
+          }
+          if (value && value.byteLength > 0) {
+            totalBytes += value.byteLength;
+            if (totalBytes > maxBytes) {
+              await reader.cancel().catch(() => {});
+              controller.abort();
+              throw badRequest(`Remote document exceeds MAX_UPLOAD_MB (${input.maxUploadMb} MB)`);
+            }
+            chunks.push(value);
+          }
+        }
+      } finally {
+        reader.releaseLock();
+      }
+
+      buffer = Buffer.concat(chunks, totalBytes);
+    } else {
+      const arrayBuf = await response.arrayBuffer();
+      buffer = Buffer.from(arrayBuf);
+      if (buffer.length > maxBytes) {
+        throw badRequest(`Remote document exceeds MAX_UPLOAD_MB (${input.maxUploadMb} MB)`);
+      }
     }
 
     const contentType = (response.headers.get('content-type') ?? 'text/html')

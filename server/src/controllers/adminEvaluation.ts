@@ -50,7 +50,8 @@ export function createAdminEvaluationController(
         .select(
           'id, category, product, version, symptom, question_text, expected_checks, expected_source, is_unsupported, split, created_by, created_at, updated_at'
         )
-        .order('created_at', { ascending: true });
+        .order('created_at', { ascending: true })
+        .limit(500);
 
       if (query.split) {
         dbQuery = dbQuery.eq('split', query.split);
@@ -171,7 +172,8 @@ export function createAdminEvaluationController(
         .select(
           'id, name, mode, chat_model, embed_model, settings_json, status, created_by, created_at, completed_at'
         )
-        .order('created_at', { ascending: false });
+        .order('created_at', { ascending: false })
+        .limit(100);
 
       if (runsError) {
         throw mapSupabaseError(runsError);
@@ -189,7 +191,8 @@ export function createAdminEvaluationController(
         .select(
           'run_id, status, latency_ms, hit_at_k, mrr, citation_support_rate, refusal_correct, failure_label, eval_questions(is_unsupported), eval_scores(reviewer_id, correctness, clarity, is_ai_judge)'
         )
-        .in('run_id', runIds);
+        .in('run_id', runIds)
+        .limit(5000);
 
       if (resultsError) {
         throw mapSupabaseError(resultsError);

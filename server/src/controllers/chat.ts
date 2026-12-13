@@ -34,7 +34,12 @@ export function createChatController(env: AppEnv, chatResponder: ChatResponder) 
       throw forbidden('llm_only mode is restricted to administrators');
     }
 
-    await assertWithinDailyQuota(auth.userClient, env.DAILY_QUESTION_LIMIT);
+    await assertWithinDailyQuota(
+      auth.userClient,
+      env.DAILY_QUESTION_LIMIT,
+      new Date(),
+      auth.userId
+    );
 
     if (!chatResponder.isConfigured) {
       throw featureNotEnabled(

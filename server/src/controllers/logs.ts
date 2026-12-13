@@ -8,7 +8,7 @@ import type {
   uploadLogFieldsSchema,
 } from '../schemas/api.js';
 import type { LogAnalyzerService } from '../services/logs.js';
-import { assertWithinDailyQuota } from '../services/quota.js';
+import { assertWithinDailyQuota, recordEphemeralQuotaUse } from '../services/quota.js';
 import { badRequest } from '../utils/errors.js';
 
 type AnalyzeLogsBody = z.infer<typeof analyzeLogsSchema>;
@@ -58,7 +58,13 @@ export function createLogsController(env: AppEnv, logAnalyzer: LogAnalyzerServic
       const auth = getAuthContext(req);
       const body = req.validatedBody as TroubleshootLogsBody;
 
-      await assertWithinDailyQuota(auth.userClient, env.DAILY_QUESTION_LIMIT);
+      await assertWithinDailyQuota(
+        auth.userClient,
+        env.DAILY_QUESTION_LIMIT,
+        new Date(),
+        auth.userId
+      );
+      recordEphemeralQuotaUse(auth.userId);
 
       const troubleshooting = await logAnalyzer.troubleshootApproved({
         userId: auth.userId,
