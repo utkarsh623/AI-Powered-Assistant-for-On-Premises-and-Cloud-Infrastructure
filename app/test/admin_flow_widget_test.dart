@@ -742,10 +742,8 @@ void main() {
         );
         await tester.pumpAndSettle();
 
-        // Navigate via drawer on narrow mobile width
-        await tester.tap(find.byTooltip('Open navigation menu'));
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Sources (Admin)'));
+        // Navigate via bottom NavigationBar on compact mobile width
+        await tester.tap(find.byIcon(Icons.admin_panel_settings_outlined));
         await tester.pumpAndSettle();
 
         expect(find.text('Admin Knowledge Sources'), findsOneWidget);
