@@ -95,6 +95,13 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [promptfoo/promptfoo](https://github.com/promptfoo/promptfoo) | ~28k | MIT | Multi-mode benchmark matrix design, reproducible CSV/JSON export layout, and failure preservation concepts. |
 | [vibrantlabsai/ragas](https://github.com/vibrantlabsai/ragas) | ~16k | Apache-2.0 | Reference RAG metric taxonomy (retrieval precision/hit rate, MRR, and claim-level faithfulness / citation support verification; optional Python cross-check reference). |
 
+## Phase 10 Repositories & Packages
+
+| Repository / Package | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [gitleaks/gitleaks](https://github.com/gitleaks/gitleaks) | ~31.8k | MIT | Secret scanning rules (Gemini/AWS/GitHub/JWT/PEM/Bearer/SAS key patterns) referenced for local server-side secret detection and test-vector coverage before external calls. |
+| [OWASP/CheatSheetSeries](https://github.com/OWASP/CheatSheetSeries) | ~34k | CC-BY-SA-4.0 (conceptual guidance only; zero code copied) | File Upload Security guidance: strict `.log`/`.txt` extension & size bounds, binary magic-signature rejection, UTF-8 decoding validation, memory-only buffering, and immediate buffer scrubbing. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

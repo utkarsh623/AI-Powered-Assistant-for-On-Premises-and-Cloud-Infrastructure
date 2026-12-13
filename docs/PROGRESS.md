@@ -81,6 +81,13 @@
 - Added `fl_chart` (`^1.3.2`) and built `EvaluationController`, `EvaluationScreen`, `EvalQualityBarChartCard` / `EvalLatencyBarChartCard`, scoring/run/question/CSV dialogs (`app/lib/features/evaluation/`), and `/evaluation` router wiring (`app_router.dart`).
 - Verified server (`format:check`, `lint`, `typecheck`, Vitest `9` files / `45` tests, `tsc` build) and Flutter (`dart format`, `flutter analyze` `0` issues, `18/18` Flutter tests including `evaluation_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live multi-mode run `npm run eval` across Supabase `hybrid_search` + Gemini API and dual-human scoring await `server/.env` / `app/env.json` and question review sign-off.)*
 
+### Phase 10: Log Analysis (Completed; Live Knowledge-Base Log Troubleshooting Pending `.env`)
+- Implemented `.log`/`.txt` upload and text validation (`server/src/logs/validation.ts`), enforcing `<= 256 KB` (`MAX_LOG_FILE_BYTES`), filename sanitization, OWASP binary magic-signature rejection, fatal UTF-8 decoding, RAM-only `multer.memoryStorage()`, and `finally`-block buffer zero-filling (`req.file.buffer.fill(0)`) so raw logs never touch disk, Postgres, or Storage (`rawDeleted: true`).
+- Added local credential/identifier redaction (`server/src/logs/redactor.ts`: PEM blocks, Gemini/AWS/GitHub/Supabase/Bearer/JWT/SAS keys, key-value & URI passwords, emails, IPv4/IPv6 while preserving `HH:MM:SS` timestamps and exception stacks, and UNC/XML/key-value/FQDN hostnames) and signal extraction (`server/src/logs/extractor.ts`: timestamps, log levels, error codes, Event IDs, and redacted nearby lines).
+- Implemented two-stage Express endpoints (`POST /api/v1/logs/upload`, `POST /api/v1/logs/analyze` local-only with `externalCallMade: false`, and `POST /api/v1/logs/troubleshoot` accepting `approvedRedactedText`, defensively re-redacting edits/questions, checking `detectPromptInjection` & `assertWithinDailyQuota`, running hybrid RAG + `verifyCitationsAndAnswer`, and documented in `docs/openapi.yaml`).
+- Built `/logs` 3-step approval UI (`app/lib/features/logs/logs_controller.dart`, `logs_screen.dart`, `app/lib/core/models/log_models.dart`) with `file_picker`, synthetic log presets, local log paste/edit, redacted-text inspection before approval, copyable command blocks, and clickable source cards.
+- Verified server checks (`format:check`, `lint`, `typecheck`, Vitest `10` files / `48` tests including `tests/logs.test.ts` proving 16 seeded secret values and 4 step-2 injected secrets never leave the server, `tsc` build) and Flutter checks (`dart format --output=none --set-exit-if-changed`, `flutter analyze` `0` issues, `21` passing Flutter tests including `logs_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live end-to-end grounded troubleshooting against Supabase Postgres + Gemini API awaits `server/.env` and `app/env.json`.)*
+
 ---
 
 ## Upcoming Phases
@@ -95,7 +102,7 @@
 | Phase 7 | Flutter App | Mar 2027 | Completed (tests, web & debug APK builds green; live E2E pending `.env`) |
 | Phase 8 | Admin Screens | Mar 2027 | Completed (server & Flutter suites + Web/APK builds green; live `.env` E2E pending) |
 | Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Implementation & offline tests green; live `npm run eval` run pending `.env` & review |
-| Phase 10 | Log Analysis (Optional) | Apr 2027 | Pending |
+| Phase 10 | Log Analysis (Optional) | Apr 2027 | Completed (tests, secret-leakage proof, web & APK builds green; live `.env` E2E pending) |
 | Phase 11 | Quality and Security | May 2027 | Pending |
 | Phase 12 | Deployment | May 2027 | Pending |
 | Phase 13 | Documentation and Thesis Support | May 2027 | Pending |
