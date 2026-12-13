@@ -68,6 +68,12 @@
 - Built streaming `ChatScreen` (stop, retry, copyable fenced code blocks via `flutter_markdown_plus`, demo prompts, product/version filters, admin-only `llm_only` toggle, source cards + `SourceDetailScreen`, thumbs up/down feedback with comments), `HistoryScreen` (rename/delete dialogs), and loading/empty/error/offline/rate-limit/"server is waking up" states.
 - Audited and fixed accessibility issues across tap targets (`48x48dp`), WCAG contrast (Markdown links + outlined fields), `SelectionArea` + `Semantics` roles/headers, and `2.0x` text-scale reflow, verified via `flutter analyze` (0 issues), `10/10` widget/unit tests (`app_config_test.dart`, `widget_test.dart`, `sse_and_api_test.dart`, `app_flow_widget_test.dart` including all 4 `meetsGuideline` checks), `flutter build web` (`Wasm` dry-run green), and `flutter build apk --debug`. *(Live runtime verification against Chrome/Android hardware awaits live `server/.env` and `app/env.json`.)*
 
+### Phase 8: Admin Screens (Completed; Live Supabase/Gemini End-to-End Pending `.env`)
+- Added `GET /api/v1/admin/feedback` endpoint in Express (`server/src/controllers/feedback.ts`, `server/src/schemas/api.ts`, `server/src/routes/v1.ts`, `server/src/config/openapi.ts`, synced to `docs/openapi.yaml`) joining feedback ratings/comments with assistant message excerpts, mode, model, and `citations_verified` status, covered in `server/tests/api.test.ts`.
+- Added `file_picker` (`^13.6.0`) and admin models/API methods (`lib/core/models/admin_models.dart`, `lib/core/network/api_client.dart`) supporting multipart file uploads with byte-level `onSendProgress`, URL import, metadata updates, deletion, reindexing, paginated chunk inspection, job error reporting & resume, scenario coverage, and feedback listing.
+- Built Riverpod `AdminController` (`lib/features/admin/admin_controller.dart`), `AdminScreen` (`lib/features/admin/admin_screen.dart`), and dialog workflows (`lib/features/admin/widgets/admin_dialogs.dart`) wired at `/admin` in `app_router.dart` (`AdminScreen` guarded by `isAdmin`).
+- Verified server checks (`format:check`, `lint`, `typecheck`, Vitest `40` tests, `tsc` build) and Flutter checks (`dart format --output=none --set-exit-if-changed`, `flutter analyze` `0` issues, `15/15` Flutter tests including `admin_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live end-to-end document upload/indexing verification against Supabase Storage/Postgres and Gemini API awaits `server/.env` and `app/env.json`.)*
+
 ---
 
 ## Upcoming Phases
@@ -80,7 +86,7 @@
 | Phase 5 | Retrieval | Feb 2027 | Completed (3 modes + 12-query benchmark; `--live` pending `.env`) |
 | Phase 6 | Grounded Answers | Feb 2027 | Completed (streaming, verifier & Supertest green; live `.env` stream pending) |
 | Phase 7 | Flutter App | Mar 2027 | Completed (tests, web & debug APK builds green; live E2E pending `.env`) |
-| Phase 8 | Admin Screens | Mar 2027 | Pending |
+| Phase 8 | Admin Screens | Mar 2027 | Completed (server & Flutter suites + Web/APK builds green; live `.env` E2E pending) |
 | Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Pending |
 | Phase 10 | Log Analysis (Optional) | Apr 2027 | Pending |
 | Phase 11 | Quality and Security | May 2027 | Pending |

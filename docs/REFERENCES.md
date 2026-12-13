@@ -79,6 +79,14 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [foresightmobile/flutter_markdown_plus](https://github.com/foresightmobile/flutter_markdown_plus) | ~78 | BSD-3-Clause | `flutter_markdown_plus` (`1.1.0`) Markdown rendering with custom `MarkdownElementBuilder` for copyable command blocks. |
 | Evaluated UI references (`flyerhq/flutter_chat_ui`, `flutter/ai`, `useval/gpt_markdown`) | ~2.3k / ~300 / ~193 | MIT / BSD-3-Clause | Reviewed UX patterns cleanly; chose direct Material 3 chat + `flutter_markdown_plus` for custom citation cards and copy controls. |
 
+## Phase 8 Repositories & Packages
+
+| Repository / Package | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [vicajilau/flutter_file_picker](https://github.com/vicajilau/flutter_file_picker) | ~1.5k | MIT | `file_picker` (`13.6.0`) cross-platform `FilePicker.pickFile` + `PlatformFile.readAsBytes()` upload selection for Web and Android. |
+| [Mintplex-Labs/anything-llm](https://github.com/Mintplex-Labs/anything-llm) | ~69k | MIT | Document library management workflows (upload, metadata editing, reindex, deletion confirmation). |
+| [infiniflow/ragflow](https://github.com/infiniflow/ragflow) | ~94.4k | Apache-2.0 | Chunk preview inspector and ingestion job error/retry status UX patterns. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

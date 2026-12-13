@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,147 +140,202 @@ class _AdminScreenState extends ConsumerState<AdminScreen>
     final state = ref.watch(adminControllerProvider);
     final controller = ref.read(adminControllerProvider.notifier);
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Material(
-          color: scheme.surfaceContainerLow,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
-            child: Wrap(
-              spacing: 12,
-              runSpacing: 12,
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              children: [
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 560),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Admin Knowledge Sources',
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 2),
-                      Text(
-                        'Upload documents, inspect chunks, monitor ingestion jobs, check scenario coverage, and review answer feedback.',
-                        style: theme.textTheme.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Wrap(
-                  spacing: 8,
-                  runSpacing: 8,
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compactWidth = constraints.maxWidth < 520;
+        final headerMaxHeight = math.max(96.0, constraints.maxHeight * 0.36);
+
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            ConstrainedBox(
+              constraints: BoxConstraints(maxHeight: headerMaxHeight),
+              child: SingleChildScrollView(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    FilledButton.icon(
-                      onPressed: state.isUploading ? null : _openUploadDialog,
-                      icon: const Icon(Icons.upload_file_rounded),
-                      label: const Text('Upload file'),
+                    Material(
+                      color: scheme.surfaceContainerLow,
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          16,
+                          compactWidth ? 10 : 14,
+                          16,
+                          10,
+                        ),
+                        child: Wrap(
+                          spacing: 12,
+                          runSpacing: 10,
+                          alignment: WrapAlignment.spaceBetween,
+                          crossAxisAlignment: WrapCrossAlignment.center,
+                          children: [
+                            ConstrainedBox(
+                              constraints: const BoxConstraints(maxWidth: 560),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Text(
+                                    'Admin Knowledge Sources',
+                                    style:
+                                        (compactWidth
+                                                ? theme.textTheme.titleMedium
+                                                : theme.textTheme.titleLarge)
+                                            ?.copyWith(
+                                              fontWeight: FontWeight.w700,
+                                            ),
+                                  ),
+                                  if (!compactWidth) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      'Upload documents, inspect chunks, monitor ingestion jobs, check scenario coverage, and review answer feedback.',
+                                      style: theme.textTheme.bodySmall
+                                          ?.copyWith(
+                                            color: scheme.onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ],
+                                ],
+                              ),
+                            ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                FilledButton.icon(
+                                  onPressed: state.isUploading
+                                      ? null
+                                      : _openUploadDialog,
+                                  icon: const Icon(Icons.upload_file_rounded),
+                                  label: const Text('Upload file'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: state.isUploading
+                                      ? null
+                                      : _openImportUrlDialog,
+                                  icon: const Icon(Icons.link_rounded),
+                                  label: const Text('Import URL'),
+                                ),
+                                OutlinedButton.icon(
+                                  onPressed: () =>
+                                      unawaited(controller.refreshAll()),
+                                  icon: const Icon(Icons.refresh_rounded),
+                                  label: const Text('Refresh all'),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                      ),
                     ),
-                    OutlinedButton.icon(
-                      onPressed: state.isUploading
-                          ? null
-                          : _openImportUrlDialog,
-                      icon: const Icon(Icons.link_rounded),
-                      label: const Text('Import URL'),
-                    ),
-                    OutlinedButton.icon(
-                      onPressed: () => unawaited(controller.refreshAll()),
-                      icon: const Icon(Icons.refresh_rounded),
-                      label: const Text('Refresh all'),
-                    ),
+                    if (state.lastNotice != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                        child: StatusBanner(
+                          severity: AppBannerSeverity.info,
+                          title: 'Completed',
+                          message: state.lastNotice!,
+                          onDismiss: controller.clearNotice,
+                        ),
+                      ),
+                    if (state.failure != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
+                        child: StatusBanner(
+                          severity:
+                              state.failure!.kind == ApiFailureKind.offline
+                              ? AppBannerSeverity.offline
+                              : AppBannerSeverity.error,
+                          title: 'Admin request issue',
+                          message: state.failure!.message,
+                          onRetry: () => unawaited(controller.refreshAll()),
+                          onDismiss: controller.clearFailure,
+                        ),
+                      ),
                   ],
                 ),
-              ],
+              ),
             ),
-          ),
-        ),
-        if (state.lastNotice != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: StatusBanner(
-              severity: AppBannerSeverity.info,
-              title: 'Completed',
-              message: state.lastNotice!,
-              onDismiss: controller.clearNotice,
+            Material(
+              color: scheme.surface,
+              child: TabBar(
+                controller: _tabController,
+                isScrollable: true,
+                tabAlignment: TabAlignment.start,
+                tabs: [
+                  _AdminTabLabel(
+                    icon: Icons.folder_copy_outlined,
+                    label: 'Documents (${state.documents.length})',
+                  ),
+                  _AdminTabLabel(
+                    icon: Icons.work_history_outlined,
+                    label: 'Jobs (${state.jobs.length})',
+                  ),
+                  const _AdminTabLabel(
+                    icon: Icons.donut_small_outlined,
+                    label: 'Coverage',
+                  ),
+                  _AdminTabLabel(
+                    icon: Icons.reviews_outlined,
+                    label: 'Feedback (${state.feedback.length})',
+                  ),
+                ],
+              ),
             ),
-          ),
-        if (state.failure != null)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 10, 16, 0),
-            child: StatusBanner(
-              severity: state.failure!.kind == ApiFailureKind.offline
-                  ? AppBannerSeverity.offline
-                  : AppBannerSeverity.error,
-              title: 'Admin request issue',
-              message: state.failure!.message,
-              onRetry: () => unawaited(controller.refreshAll()),
-              onDismiss: controller.clearFailure,
+            const Divider(height: 1),
+            Expanded(
+              child: TabBarView(
+                controller: _tabController,
+                children: [
+                  _DocumentsTab(
+                    state: state,
+                    onProductFilterChanged: controller.setProductFilter,
+                    onStatusFilterChanged: controller.setStatusFilter,
+                    onRefresh: controller.loadDocuments,
+                    onPreviewChunks: _openChunkPreview,
+                    onEdit: _editDocument,
+                    onReindex: controller.reindexDocument,
+                    onDelete: _confirmDeleteDocument,
+                  ),
+                  _JobsTab(
+                    state: state,
+                    onStatusFilterChanged: controller.setJobStatusFilter,
+                    onRefresh: controller.loadJobs,
+                    onResume: controller.resumeJob,
+                  ),
+                  _CoverageTab(
+                    state: state,
+                    onRefresh: controller.loadCoverage,
+                  ),
+                  _FeedbackTab(
+                    state: state,
+                    onRatingFilterChanged: controller.setFeedbackRatingFilter,
+                    onRefresh: controller.loadFeedback,
+                  ),
+                ],
+              ),
             ),
-          ),
-        Material(
-          color: scheme.surface,
-          child: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            tabs: [
-              Tab(
-                icon: const Icon(Icons.folder_copy_outlined),
-                text: 'Documents (${state.documents.length})',
-              ),
-              Tab(
-                icon: const Icon(Icons.work_history_outlined),
-                text: 'Jobs (${state.jobs.length})',
-              ),
-              const Tab(
-                icon: Icon(Icons.donut_small_outlined),
-                text: 'Coverage',
-              ),
-              Tab(
-                icon: const Icon(Icons.reviews_outlined),
-                text: 'Feedback (${state.feedback.length})',
-              ),
-            ],
-          ),
-        ),
-        const Divider(height: 1),
-        Expanded(
-          child: TabBarView(
-            controller: _tabController,
-            children: [
-              _DocumentsTab(
-                state: state,
-                onProductFilterChanged: controller.setProductFilter,
-                onStatusFilterChanged: controller.setStatusFilter,
-                onRefresh: controller.loadDocuments,
-                onPreviewChunks: _openChunkPreview,
-                onEdit: _editDocument,
-                onReindex: controller.reindexDocument,
-                onDelete: _confirmDeleteDocument,
-              ),
-              _JobsTab(
-                state: state,
-                onStatusFilterChanged: controller.setJobStatusFilter,
-                onRefresh: controller.loadJobs,
-                onResume: controller.resumeJob,
-              ),
-              _CoverageTab(state: state, onRefresh: controller.loadCoverage),
-              _FeedbackTab(
-                state: state,
-                onRatingFilterChanged: controller.setFeedbackRatingFilter,
-                onRefresh: controller.loadFeedback,
-              ),
-            ],
-          ),
-        ),
-      ],
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _AdminTabLabel extends StatelessWidget {
+  const _AdminTabLabel({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tab(
+      height: 56,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [Icon(icon, size: 18), const SizedBox(width: 6), Text(label)],
+      ),
     );
   }
 }
@@ -316,248 +372,250 @@ class _DocumentsTab extends StatelessWidget {
         if (d.product.isNotEmpty) d.product,
     }.toList();
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final fieldWidth = constraints.maxWidth < 520
-                  ? constraints.maxWidth
-                  : 220.0;
-              return Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: fieldWidth,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Product filter',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String?>(
-                          value: state.productFilter,
-                          isExpanded: true,
-                          items: [
-                            const DropdownMenuItem<String?>(
-                              value: null,
-                              child: Text('All products'),
-                            ),
-                            for (final p in productChoices)
-                              DropdownMenuItem<String?>(
-                                value: p,
-                                child: Text(p, overflow: TextOverflow.ellipsis),
-                              ),
-                          ],
-                          onChanged: onProductFilterChanged,
-                        ),
-                      ),
+    final filterBar = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fieldWidth = constraints.maxWidth < 520
+              ? constraints.maxWidth
+              : 220.0;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: fieldWidth,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Product filter',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
                     ),
                   ),
-                  SizedBox(
-                    width: fieldWidth,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Status filter',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      value: state.productFilter,
+                      isExpanded: true,
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All products'),
                         ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String?>(
-                          value: state.statusFilter,
-                          isExpanded: true,
-                          items: [
-                            const DropdownMenuItem<String?>(
-                              value: null,
-                              child: Text('All statuses'),
-                            ),
-                            for (final s in kAdminDocumentStatuses)
-                              DropdownMenuItem<String?>(
-                                value: s,
-                                child: Text(s),
-                              ),
-                          ],
-                          onChanged: onStatusFilterChanged,
-                        ),
-                      ),
+                        for (final p in productChoices)
+                          DropdownMenuItem<String?>(
+                            value: p,
+                            child: Text(p, overflow: TextOverflow.ellipsis),
+                          ),
+                      ],
+                      onChanged: onProductFilterChanged,
                     ),
+                  ),
+                ),
+              ),
+              SizedBox(
+                width: fieldWidth,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Status filter',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
+                    ),
+                  ),
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      value: state.statusFilter,
+                      isExpanded: true,
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All statuses'),
+                        ),
+                        for (final s in kAdminDocumentStatuses)
+                          DropdownMenuItem<String?>(value: s, child: Text(s)),
+                      ],
+                      onChanged: onStatusFilterChanged,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    final showEmptyOrLoading =
+        (state.isLoadingDocuments && state.documents.isEmpty) ||
+        state.documents.isEmpty;
+
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 20),
+        itemCount: showEmptyOrLoading ? 2 : 1 + state.documents.length,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return filterBar;
+          }
+          if (state.isLoadingDocuments && state.documents.isEmpty) {
+            return const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (state.documents.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.library_books_outlined,
+                    size: 48,
+                    color: scheme.onSurfaceVariant,
+                  ),
+                  const SizedBox(height: 12),
+                  Text(
+                    'No documents match the current filter.',
+                    style: theme.textTheme.titleMedium,
+                    textAlign: TextAlign.center,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Upload a PDF, HTML, or Markdown file or import an official URL to make it searchable.',
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: scheme.onSurfaceVariant,
+                    ),
+                    textAlign: TextAlign.center,
                   ),
                 ],
-              );
-            },
-          ),
-        ),
-        Expanded(
-          child: state.isLoadingDocuments && state.documents.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : state.documents.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
+              ),
+            );
+          }
+
+          final doc = state.documents[index - 1];
+          final isBusy = state.busyDocumentId == doc.id;
+          final statusColors = _statusColors(scheme, doc.status);
+          final updatedLabel = _formatTimestamp(
+            doc.updatedAt ?? doc.retrievedAt ?? doc.createdAt,
+          );
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Card(
+              elevation: 0,
+              color: scheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      doc.title,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
                       children: [
-                        Icon(
-                          Icons.library_books_outlined,
-                          size: 48,
-                          color: scheme.onSurfaceVariant,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'No documents match the current filter.',
-                          style: theme.textTheme.titleMedium,
-                          textAlign: TextAlign.center,
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          'Upload a PDF, HTML, or Markdown file or import an official URL to make it searchable.',
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: scheme.onSurfaceVariant,
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: statusColors.background,
+                          labelStyle: TextStyle(
+                            color: statusColors.foreground,
+                            fontWeight: FontWeight.w600,
                           ),
-                          textAlign: TextAlign.center,
+                          label: Text('Status: ${doc.status}'),
+                        ),
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(doc.product),
+                        ),
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('Version: ${doc.version}'),
+                        ),
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(doc.docType.toUpperCase()),
                         ),
                       ],
                     ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: onRefresh,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                    itemCount: state.documents.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final doc = state.documents[index];
-                      final isBusy = state.busyDocumentId == doc.id;
-                      final statusColors = _statusColors(scheme, doc.status);
-                      final updatedLabel = _formatTimestamp(
-                        doc.updatedAt ?? doc.retrievedAt ?? doc.createdAt,
-                      );
-
-                      return Card(
-                        elevation: 0,
-                        color: scheme.surfaceContainerLow,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                doc.title,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    backgroundColor: statusColors.background,
-                                    labelStyle: TextStyle(
-                                      color: statusColors.foreground,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    label: Text('Status: ${doc.status}'),
-                                  ),
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: Text(doc.product),
-                                  ),
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: Text('Version: ${doc.version}'),
-                                  ),
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: Text(doc.docType.toUpperCase()),
-                                  ),
-                                ],
-                              ),
-                              if (doc.sourceUrl != null &&
-                                  doc.sourceUrl!.isNotEmpty) ...[
-                                const SizedBox(height: 6),
-                                Text(
-                                  'Source URL: ${doc.sourceUrl}',
-                                  style: theme.textTheme.bodySmall?.copyWith(
-                                    color: scheme.primary,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 4),
-                              Text(
-                                'Updated: $updatedLabel'
-                                '${doc.contentHash.length >= 8 ? '  •  Hash: ${doc.contentHash.substring(0, 8)}...' : ''}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (isBusy) ...[
-                                const SizedBox(height: 8),
-                                const LinearProgressIndicator(),
-                              ],
-                              const SizedBox(height: 10),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 8,
-                                children: [
-                                  OutlinedButton.icon(
-                                    onPressed: isBusy
-                                        ? null
-                                        : () => unawaited(onPreviewChunks(doc)),
-                                    icon: const Icon(Icons.article_outlined),
-                                    label: const Text('Preview chunks'),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: isBusy
-                                        ? null
-                                        : () => unawaited(onEdit(doc)),
-                                    icon: const Icon(Icons.edit_outlined),
-                                    label: const Text('Edit metadata'),
-                                  ),
-                                  OutlinedButton.icon(
-                                    onPressed: isBusy
-                                        ? null
-                                        : () => unawaited(onReindex(doc)),
-                                    icon: const Icon(Icons.refresh_rounded),
-                                    label: const Text('Reindex'),
-                                  ),
-                                  TextButton.icon(
-                                    onPressed: isBusy
-                                        ? null
-                                        : () => unawaited(onDelete(doc)),
-                                    style: TextButton.styleFrom(
-                                      foregroundColor: scheme.error,
-                                      minimumSize: const Size(64, 48),
-                                    ),
-                                    icon: const Icon(Icons.delete_outline),
-                                    label: const Text('Delete'),
-                                  ),
-                                ],
-                              ),
-                            ],
-                          ),
+                    if (doc.sourceUrl != null && doc.sourceUrl!.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        'Source URL: ${doc.sourceUrl}',
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: scheme.primary,
                         ),
-                      );
-                    },
-                  ),
+                      ),
+                    ],
+                    const SizedBox(height: 4),
+                    Text(
+                      'Updated: $updatedLabel'
+                      '${doc.contentHash.length >= 8 ? '  •  Hash: ${doc.contentHash.substring(0, 8)}...' : ''}',
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (isBusy) ...[
+                      const SizedBox(height: 8),
+                      const LinearProgressIndicator(),
+                    ],
+                    const SizedBox(height: 10),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        OutlinedButton.icon(
+                          onPressed: isBusy
+                              ? null
+                              : () => unawaited(onPreviewChunks(doc)),
+                          icon: const Icon(Icons.article_outlined),
+                          label: const Text('Preview chunks'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: isBusy
+                              ? null
+                              : () => unawaited(onEdit(doc)),
+                          icon: const Icon(Icons.edit_outlined),
+                          label: const Text('Edit metadata'),
+                        ),
+                        OutlinedButton.icon(
+                          onPressed: isBusy
+                              ? null
+                              : () => unawaited(onReindex(doc)),
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: const Text('Reindex'),
+                        ),
+                        TextButton.icon(
+                          onPressed: isBusy
+                              ? null
+                              : () => unawaited(onDelete(doc)),
+                          style: TextButton.styleFrom(
+                            foregroundColor: scheme.error,
+                            minimumSize: const Size(64, 48),
+                          ),
+                          icon: const Icon(Icons.delete_outline),
+                          label: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  ],
                 ),
-        ),
-      ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -583,203 +641,198 @@ class _JobsTab extends StatelessWidget {
       for (final d in state.documents) d.id: d.title,
     };
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final fieldWidth = constraints.maxWidth < 480
-                  ? constraints.maxWidth
-                  : 220.0;
-              return Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: fieldWidth,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Job status filter',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<String?>(
-                          value: state.jobStatusFilter,
-                          isExpanded: true,
-                          items: [
-                            const DropdownMenuItem<String?>(
-                              value: null,
-                              child: Text('All statuses'),
-                            ),
-                            for (final s in kAdminJobStatuses)
-                              DropdownMenuItem<String?>(
-                                value: s,
-                                child: Text(s),
-                              ),
-                          ],
-                          onChanged: onStatusFilterChanged,
-                        ),
-                      ),
+    final filterBar = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fieldWidth = constraints.maxWidth < 480
+              ? constraints.maxWidth
+              : 220.0;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: fieldWidth,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Job status filter',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
-        Expanded(
-          child: state.isLoadingJobs && state.jobs.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : state.jobs.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No ingestion jobs found.',
-                      style: theme.textTheme.bodyLarge?.copyWith(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<String?>(
+                      value: state.jobStatusFilter,
+                      isExpanded: true,
+                      items: [
+                        const DropdownMenuItem<String?>(
+                          value: null,
+                          child: Text('All statuses'),
+                        ),
+                        for (final s in kAdminJobStatuses)
+                          DropdownMenuItem<String?>(value: s, child: Text(s)),
+                      ],
+                      onChanged: onStatusFilterChanged,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    final showEmptyOrLoading =
+        (state.isLoadingJobs && state.jobs.isEmpty) || state.jobs.isEmpty;
+
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 20),
+        itemCount: showEmptyOrLoading ? 2 : 1 + state.jobs.length,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return filterBar;
+          }
+          if (state.isLoadingJobs && state.jobs.isEmpty) {
+            return const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (state.jobs.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  'No ingestion jobs found.',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            );
+          }
+
+          final job = state.jobs[index - 1];
+          final isBusy = state.busyJobId == job.id;
+          final docTitle =
+              titleByDocId[job.documentId] ?? 'Document ${job.documentId}';
+          final colors = _statusColors(scheme, job.status);
+          final canResume = job.status == 'failed' || job.status == 'queued';
+          final total = job.totalChunks;
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Card(
+              elevation: 0,
+              color: scheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      docTitle,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: colors.background,
+                          labelStyle: TextStyle(
+                            color: colors.foreground,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          label: Text('Status: ${job.status}'),
+                        ),
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text('Stage: ${job.stage}'),
+                        ),
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          label: Text(
+                            total != null
+                                ? 'Chunks: ${job.processedChunks}/$total'
+                                : 'Chunks: ${job.processedChunks}',
+                          ),
+                        ),
+                      ],
+                    ),
+                    if (total != null && total > 0) ...[
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: (job.processedChunks / total).clamp(0.0, 1.0),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      'Created: ${_formatTimestamp(job.createdAt)}'
+                      '${job.completedAt != null ? '  •  Finished: ${_formatTimestamp(job.completedAt)}' : ''}',
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: onRefresh,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                    itemCount: state.jobs.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final job = state.jobs[index];
-                      final isBusy = state.busyJobId == job.id;
-                      final docTitle =
-                          titleByDocId[job.documentId] ??
-                          'Document ${job.documentId}';
-                      final colors = _statusColors(scheme, job.status);
-                      final canResume =
-                          job.status == 'failed' || job.status == 'queued';
-                      final total = job.totalChunks;
-
-                      return Card(
-                        elevation: 0,
-                        color: scheme.surfaceContainerLow,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                docTitle,
-                                style: theme.textTheme.titleMedium?.copyWith(
-                                  fontWeight: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 8),
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                children: [
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    backgroundColor: colors.background,
-                                    labelStyle: TextStyle(
-                                      color: colors.foreground,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    label: Text('Status: ${job.status}'),
-                                  ),
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: Text('Stage: ${job.stage}'),
-                                  ),
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    label: Text(
-                                      total != null
-                                          ? 'Chunks: ${job.processedChunks}/$total'
-                                          : 'Chunks: ${job.processedChunks}',
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (total != null && total > 0) ...[
-                                const SizedBox(height: 8),
-                                LinearProgressIndicator(
-                                  value: (job.processedChunks / total).clamp(
-                                    0.0,
-                                    1.0,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 6),
-                              Text(
-                                'Created: ${_formatTimestamp(job.createdAt)}'
-                                '${job.completedAt != null ? '  •  Finished: ${_formatTimestamp(job.completedAt)}' : ''}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (job.errorMessage != null &&
-                                  job.errorMessage!.isNotEmpty) ...[
-                                const SizedBox(height: 10),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: scheme.errorContainer,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Icon(
-                                        Icons.error_outline,
-                                        color: scheme.onErrorContainer,
-                                        size: 20,
-                                      ),
-                                      const SizedBox(width: 8),
-                                      Expanded(
-                                        child: Text(
-                                          job.errorMessage!,
-                                          style: theme.textTheme.bodySmall
-                                              ?.copyWith(
-                                                color: scheme.onErrorContainer,
-                                              ),
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                              if (canResume) ...[
-                                const SizedBox(height: 10),
-                                FilledButton.tonalIcon(
-                                  onPressed: isBusy
-                                      ? null
-                                      : () => unawaited(onResume(job)),
-                                  icon: const Icon(Icons.play_arrow_rounded),
-                                  label: Text(
-                                    isBusy ? 'Resuming...' : 'Resume job',
-                                  ),
-                                ),
-                              ],
-                            ],
-                          ),
+                    if (job.errorMessage != null &&
+                        job.errorMessage!.isNotEmpty) ...[
+                      const SizedBox(height: 10),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: scheme.errorContainer,
+                          borderRadius: BorderRadius.circular(8),
                         ),
-                      );
-                    },
-                  ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              color: scheme.onErrorContainer,
+                              size: 20,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                job.errorMessage!,
+                                style: theme.textTheme.bodySmall?.copyWith(
+                                  color: scheme.onErrorContainer,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                    if (canResume) ...[
+                      const SizedBox(height: 10),
+                      FilledButton.tonalIcon(
+                        onPressed: isBusy
+                            ? null
+                            : () => unawaited(onResume(job)),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text(isBusy ? 'Resuming...' : 'Resume job'),
+                      ),
+                    ],
+                  ],
                 ),
-        ),
-      ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }
@@ -1036,192 +1089,194 @@ class _FeedbackTab extends StatelessWidget {
     final theme = Theme.of(context);
     final scheme = theme.colorScheme;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final fieldWidth = constraints.maxWidth < 480
-                  ? constraints.maxWidth
-                  : 220.0;
-              return Wrap(
-                spacing: 12,
-                runSpacing: 10,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                children: [
-                  SizedBox(
-                    width: fieldWidth,
-                    child: InputDecorator(
-                      decoration: const InputDecoration(
-                        labelText: 'Rating filter',
-                        border: OutlineInputBorder(),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 4,
-                        ),
-                      ),
-                      child: DropdownButtonHideUnderline(
-                        child: DropdownButton<int?>(
-                          value: state.feedbackRatingFilter,
-                          isExpanded: true,
-                          items: const [
-                            DropdownMenuItem<int?>(
-                              value: null,
-                              child: Text('All ratings'),
-                            ),
-                            DropdownMenuItem<int?>(
-                              value: 1,
-                              child: Text('Helpful (+1)'),
-                            ),
-                            DropdownMenuItem<int?>(
-                              value: -1,
-                              child: Text('Needs work (-1)'),
-                            ),
-                          ],
-                          onChanged: onRatingFilterChanged,
-                        ),
-                      ),
+    final filterBar = Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final fieldWidth = constraints.maxWidth < 480
+              ? constraints.maxWidth
+              : 220.0;
+          return Wrap(
+            spacing: 12,
+            runSpacing: 10,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              SizedBox(
+                width: fieldWidth,
+                child: InputDecorator(
+                  decoration: const InputDecoration(
+                    labelText: 'Rating filter',
+                    border: OutlineInputBorder(),
+                    contentPadding: EdgeInsets.symmetric(
+                      horizontal: 12,
+                      vertical: 4,
                     ),
                   ),
-                ],
-              );
-            },
-          ),
-        ),
-        Expanded(
-          child: state.isLoadingFeedback && state.feedback.isEmpty
-              ? const Center(child: CircularProgressIndicator())
-              : state.feedback.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Text(
-                      'No user feedback submitted for this filter yet.',
-                      style: theme.textTheme.bodyLarge?.copyWith(
+                  child: DropdownButtonHideUnderline(
+                    child: DropdownButton<int?>(
+                      value: state.feedbackRatingFilter,
+                      isExpanded: true,
+                      items: const [
+                        DropdownMenuItem<int?>(
+                          value: null,
+                          child: Text('All ratings'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: 1,
+                          child: Text('Helpful (+1)'),
+                        ),
+                        DropdownMenuItem<int?>(
+                          value: -1,
+                          child: Text('Needs work (-1)'),
+                        ),
+                      ],
+                      onChanged: onRatingFilterChanged,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
+    );
+
+    final showEmptyOrLoading =
+        (state.isLoadingFeedback && state.feedback.isEmpty) ||
+        state.feedback.isEmpty;
+
+    return RefreshIndicator(
+      onRefresh: onRefresh,
+      child: ListView.builder(
+        padding: const EdgeInsets.only(bottom: 20),
+        itemCount: showEmptyOrLoading ? 2 : 1 + state.feedback.length,
+        itemBuilder: (context, index) {
+          if (index == 0) {
+            return filterBar;
+          }
+          if (state.isLoadingFeedback && state.feedback.isEmpty) {
+            return const Padding(
+              padding: EdgeInsets.all(32),
+              child: Center(child: CircularProgressIndicator()),
+            );
+          }
+          if (state.feedback.isEmpty) {
+            return Padding(
+              padding: const EdgeInsets.all(24),
+              child: Center(
+                child: Text(
+                  'No user feedback submitted for this filter yet.',
+                  style: theme.textTheme.bodyLarge?.copyWith(
+                    color: scheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
+            );
+          }
+
+          final item = state.feedback[index - 1];
+          final isPositive = item.rating > 0;
+          final snippet = (item.messageContent ?? '').trim();
+          final preview = snippet.length > 320
+              ? '${snippet.substring(0, 320)}...'
+              : snippet;
+
+          return Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            child: Card(
+              elevation: 0,
+              color: scheme.surfaceContainerLow,
+              child: Padding(
+                padding: const EdgeInsets.all(14),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Chip(
+                          visualDensity: VisualDensity.compact,
+                          backgroundColor: isPositive
+                              ? scheme.secondaryContainer
+                              : scheme.errorContainer,
+                          labelStyle: TextStyle(
+                            color: isPositive
+                                ? scheme.onSecondaryContainer
+                                : scheme.onErrorContainer,
+                            fontWeight: FontWeight.w600,
+                          ),
+                          label: Text(
+                            isPositive ? 'Helpful (+1)' : 'Needs work (-1)',
+                          ),
+                        ),
+                        if (item.messageMode != null)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('Mode: ${item.messageMode}'),
+                          ),
+                        if (item.messageStatus != null)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text('${item.messageStatus}'),
+                          ),
+                        if (item.citationsVerified != null)
+                          Chip(
+                            visualDensity: VisualDensity.compact,
+                            label: Text(
+                              item.citationsVerified!
+                                  ? 'Citations verified'
+                                  : 'Citations flagged',
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      (item.comment != null && item.comment!.trim().isNotEmpty)
+                          ? 'Comment: ${item.comment!.trim()}'
+                          : 'No written comment provided.',
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        fontWeight:
+                            (item.comment != null &&
+                                item.comment!.trim().isNotEmpty)
+                            ? FontWeight.w600
+                            : FontWeight.w400,
+                        color:
+                            (item.comment != null &&
+                                item.comment!.trim().isNotEmpty)
+                            ? scheme.onSurface
+                            : scheme.onSurfaceVariant,
+                      ),
+                    ),
+                    if (preview.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: scheme.surface,
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Text(preview, style: theme.textTheme.bodySmall),
+                      ),
+                    ],
+                    const SizedBox(height: 6),
+                    Text(
+                      'Submitted: ${_formatTimestamp(item.createdAt)}'
+                      '${item.messageModel != null ? '  •  Model: ${item.messageModel}' : ''}',
+                      style: theme.textTheme.bodySmall?.copyWith(
                         color: scheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                )
-              : RefreshIndicator(
-                  onRefresh: onRefresh,
-                  child: ListView.separated(
-                    padding: const EdgeInsets.fromLTRB(16, 4, 16, 20),
-                    itemCount: state.feedback.length,
-                    separatorBuilder: (context, index) =>
-                        const SizedBox(height: 10),
-                    itemBuilder: (context, index) {
-                      final item = state.feedback[index];
-                      final isPositive = item.rating > 0;
-                      final snippet = (item.messageContent ?? '').trim();
-                      final preview = snippet.length > 320
-                          ? '${snippet.substring(0, 320)}...'
-                          : snippet;
-
-                      return Card(
-                        elevation: 0,
-                        color: scheme.surfaceContainerLow,
-                        child: Padding(
-                          padding: const EdgeInsets.all(14),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Wrap(
-                                spacing: 8,
-                                runSpacing: 6,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                children: [
-                                  Chip(
-                                    visualDensity: VisualDensity.compact,
-                                    backgroundColor: isPositive
-                                        ? scheme.secondaryContainer
-                                        : scheme.errorContainer,
-                                    labelStyle: TextStyle(
-                                      color: isPositive
-                                          ? scheme.onSecondaryContainer
-                                          : scheme.onErrorContainer,
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                    label: Text(
-                                      isPositive
-                                          ? 'Helpful (+1)'
-                                          : 'Needs work (-1)',
-                                    ),
-                                  ),
-                                  if (item.messageMode != null)
-                                    Chip(
-                                      visualDensity: VisualDensity.compact,
-                                      label: Text('Mode: ${item.messageMode}'),
-                                    ),
-                                  if (item.messageStatus != null)
-                                    Chip(
-                                      visualDensity: VisualDensity.compact,
-                                      label: Text('${item.messageStatus}'),
-                                    ),
-                                  if (item.citationsVerified != null)
-                                    Chip(
-                                      visualDensity: VisualDensity.compact,
-                                      label: Text(
-                                        item.citationsVerified!
-                                            ? 'Citations verified'
-                                            : 'Citations flagged',
-                                      ),
-                                    ),
-                                ],
-                              ),
-                              const SizedBox(height: 8),
-                              Text(
-                                (item.comment != null &&
-                                        item.comment!.trim().isNotEmpty)
-                                    ? 'Comment: ${item.comment!.trim()}'
-                                    : 'No written comment provided.',
-                                style: theme.textTheme.bodyMedium?.copyWith(
-                                  fontWeight:
-                                      (item.comment != null &&
-                                          item.comment!.trim().isNotEmpty)
-                                      ? FontWeight.w600
-                                      : FontWeight.w400,
-                                  color:
-                                      (item.comment != null &&
-                                          item.comment!.trim().isNotEmpty)
-                                      ? scheme.onSurface
-                                      : scheme.onSurfaceVariant,
-                                ),
-                              ),
-                              if (preview.isNotEmpty) ...[
-                                const SizedBox(height: 8),
-                                Container(
-                                  width: double.infinity,
-                                  padding: const EdgeInsets.all(10),
-                                  decoration: BoxDecoration(
-                                    color: scheme.surface,
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: Text(
-                                    preview,
-                                    style: theme.textTheme.bodySmall,
-                                  ),
-                                ),
-                              ],
-                              const SizedBox(height: 6),
-                              Text(
-                                'Submitted: ${_formatTimestamp(item.createdAt)}'
-                                '${item.messageModel != null ? '  •  Model: ${item.messageModel}' : ''}',
-                                style: theme.textTheme.bodySmall?.copyWith(
-                                  color: scheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      );
-                    },
-                  ),
+                  ],
                 ),
-        ),
-      ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

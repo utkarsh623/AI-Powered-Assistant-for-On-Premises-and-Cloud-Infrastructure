@@ -87,3 +87,12 @@
 - **Context:** Enforcing Section 6 architecture requires isolating all RAG, conversation history, citation lookup, and feedback persistence behind Express `/api/v1`, and Riverpod 3 (`3.3.2`) moved `StateProvider` out of core into `NotifierProvider`.
 - **Decision:** Restrict `SupabaseAuthRepository` strictly to Supabase Auth (`signIn`, `signUp`, `resetPasswordForEmail` with web URL / Android `io.infraassist.app://reset-password`, `updateUser`), route all data calls through `DioInfraApiClient` using Riverpod 3 `Notifier` controllers, adapt layouts cleanly with `LayoutBuilder`, and encapsulate `AlertDialog` `TextEditingController`s inside private `StatefulWidget`s so controllers never dispose during closing route animations.
 - **Consequences:** Zero direct database calls from Flutter, zero RenderFlex overflows at `1.5x` text scaling, and clean full-flow widget testability via `ProviderScope` overrides.
+
+## ADR-015: Cross-Platform File Upload (`file_picker` 13.6) & Admin Feedback Listing Endpoint
+- **Date:** 2026-12-13
+- **Context:** Admin document management requires picking local PDF/HTML/Markdown files with live upload progress on both Flutter Web (where filesystem `path` is unavailable) and Android, and reviewing user feedback alongside answer provenance.
+- **Decision:**
+  1. Adopt `file_picker` (`^13.6.0`) using its 13.x static API `FilePicker.pickFile(...)` and `PlatformFile.readAsBytes()`, injecting the picker behind `documentFilePickerProvider` for testability and uploading via Dio `FormData` / `MultipartFile.fromBytes` with `onSendProgress`.
+  2. Add `GET /api/v1/admin/feedback` (joining `feedback` with `messages` metadata such as `mode`, `status`, `model`, and `citations_verified`) behind `requireAdmin` and document it in `docs/openapi.yaml`.
+  3. Scroll header/banners and tab filter bars cleanly inside `AdminScreen` so compact screens remain overflow-free even at `2.0x` text scaling.
+- **Consequences:** Identical upload and administration workflows on Web and Android, end-to-end admin widget/API test coverage, and accessible layout behavior across compact and desktop viewports.
