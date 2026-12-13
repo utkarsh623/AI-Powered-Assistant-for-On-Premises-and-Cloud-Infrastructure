@@ -48,6 +48,13 @@
 - Built resumable job & hash-deduplicated ingestion pipeline (`server/src/ingestion/pipeline.ts`), admin upload/import-url/chunks/resume/coverage routes, and CLI scripts (`scripts/ingest.ts`, `scripts/coverage.ts`).
 - Added Vitest + Supertest tests (`tests/ingestion.test.ts`, `tests/embeddings.test.ts`). *(Live bulk indexing of the 20 official URLs into Supabase awaits your review of `docs/corpus-catalog.md` and live Supabase/Gemini credentials in `server/.env`.)*
 
+### Phase 5: Retrieval (Completed; Live Gemini/Supabase `--live` Benchmark Pending `.env`)
+- Implemented `server/src/rag/queryAnalyzer.ts` detecting product, product version, error codes (`0x...`, `ERR_*`, `StuckOnBoot`), event IDs, ports, and host roles without rewriting technical identifiers away.
+- Implemented `server/src/rag/postprocess.ts` with 3-shingle Jaccard near-duplicate removal, per-document diversity cap, token context budgeting, evidence scoring, and outdated/conflicting/mismatch version warnings.
+- Implemented 3-mode `Retriever` (`keyword`, `semantic`, `hybrid`) in `server/src/rag/retriever.ts` calling `public.hybrid_search` plus a deterministic local RRF ranking helper.
+- Created a 12-query labelled retrieval benchmark (`eval/retrieval_benchmark.json`) across all 4 demo scenarios and CLI runner (`server/scripts/benchmark-retrieval.ts`, `npm run benchmark:retrieval`).
+- Verified offline tests (`tests/retrieval.test.ts`) and ran `npm run benchmark:retrieval` across the 20 real official documents (234 extracted chunks) with local deterministic projections. *(Live `--live` run against Supabase `hybrid_search` + `gemini-embedding-2` awaits `server/.env`.)*
+
 ---
 
 ## Upcoming Phases
@@ -57,7 +64,7 @@
 | Phase 2 | Database and Security Rules | Jan 2027 | SQL/audits done; live `npm run test:rls` pending `server/.env` |
 | Phase 3 | Express API and Authentication | Jan 2027 | Completed (offline Supertest suite green) |
 | Phase 4 | Document Ingestion | Feb 2027 | Pipeline & tests green; live corpus index pending review & `.env` |
-| Phase 5 | Retrieval | Feb 2027 | Pending |
+| Phase 5 | Retrieval | Feb 2027 | Completed (3 modes + 12-query benchmark; `--live` pending `.env`) |
 | Phase 6 | Grounded Answers | Feb 2027 | Pending |
 | Phase 7 | Flutter App | Mar 2027 | Pending |
 | Phase 8 | Admin Screens | Mar 2027 | Pending |

@@ -1,0 +1,114 @@
+{
+  "version": "1.0",
+  "description": "12 labelled infrastructure retrieval queries across all 4 demo scenarios for comparing keyword, semantic, and hybrid modes",
+  "queries": [
+    {
+      "id": "RQ-01",
+      "scenario": "dns_resolution_failure",
+      "product": "Windows Server",
+      "version": "2022",
+      "query": "How do I troubleshoot DNS client resolution timeouts on Windows Server 2022?",
+      "expectedDocIds": ["DOC-01", "DOC-02"],
+      "expectedKeywords": ["dns", "timeout"]
+    },
+    {
+      "id": "RQ-02",
+      "scenario": "dns_resolution_failure",
+      "product": "Windows Server",
+      "version": "2022",
+      "query": "Getting error 0xA8B when resolving DNS names in Active Directory",
+      "expectedDocIds": ["DOC-04"],
+      "expectedKeywords": ["0xA8B", "DNS"]
+    },
+    {
+      "id": "RQ-03",
+      "scenario": "dns_resolution_failure",
+      "product": "Windows Server",
+      "version": "2022",
+      "query": "DNS queries to external domains fail after deploying a Windows DNS server",
+      "expectedDocIds": ["DOC-01", "DOC-03"],
+      "expectedKeywords": ["DNS", "root hints", "forwarders"]
+    },
+    {
+      "id": "RQ-04",
+      "scenario": "dns_resolution_failure",
+      "product": "Azure",
+      "version": "current",
+      "query": "What private DNS zone name should I configure for an Azure Private Endpoint?",
+      "expectedDocIds": ["DOC-05", "DOC-06"],
+      "expectedKeywords": ["privatelink", "Private DNS"]
+    },
+    {
+      "id": "RQ-05",
+      "scenario": "unreachable_service_endpoint",
+      "product": "Windows Server",
+      "version": "2022",
+      "query": "TCP three-way handshake fails when reaching a remote service port",
+      "expectedDocIds": ["DOC-07", "DOC-08"],
+      "expectedKeywords": ["SYN", "handshake", "TCP"]
+    },
+    {
+      "id": "RQ-06",
+      "scenario": "unreachable_service_endpoint",
+      "product": "Windows Server",
+      "version": "2022",
+      "query": "PowerShell remote connection via WinRM fails with error 0x80090322",
+      "expectedDocIds": ["DOC-10"],
+      "expectedKeywords": ["0x80090322", "WinRM", "SPN"]
+    },
+    {
+      "id": "RQ-07",
+      "scenario": "unreachable_service_endpoint",
+      "product": "Azure",
+      "version": "current",
+      "query": "How do I check if an Azure NSG rule is blocking VM traffic with IP Flow Verify?",
+      "expectedDocIds": ["DOC-11", "DOC-12", "DOC-13"],
+      "expectedKeywords": ["IP Flow Verify", "NSG"]
+    },
+    {
+      "id": "RQ-08",
+      "scenario": "unreachable_service_endpoint",
+      "product": "Azure",
+      "version": "current",
+      "query": "What subnet and ports are required to set up Azure Bastion for RDP and SSH?",
+      "expectedDocIds": ["DOC-14"],
+      "expectedKeywords": ["AzureBastionSubnet", "Bastion"]
+    },
+    {
+      "id": "RQ-09",
+      "scenario": "certificate_warning",
+      "product": "Windows Server",
+      "version": "2022",
+      "query": "How do I configure WinRM for HTTPS on port 5986 with a Server Authentication certificate?",
+      "expectedDocIds": ["DOC-15"],
+      "expectedKeywords": ["5986", "HTTPS", "certificate"]
+    },
+    {
+      "id": "RQ-10",
+      "scenario": "certificate_warning",
+      "product": "Windows Server",
+      "version": "2022",
+      "query": "How do I export a trusted Root Certification Authority certificate to fix untrusted CA errors?",
+      "expectedDocIds": ["DOC-16"],
+      "expectedKeywords": ["Root", "certificate"]
+    },
+    {
+      "id": "RQ-11",
+      "scenario": "vda_registration_failure",
+      "product": "Citrix",
+      "version": "2402 LTSR",
+      "query": "Citrix VDA fails to register with Delivery Controller check ListOfDDCs and ListOfSIDs",
+      "expectedDocIds": ["DOC-17", "DOC-18", "DOC-19"],
+      "expectedKeywords": ["ListOfDDCs", "registration"]
+    },
+    {
+      "id": "RQ-12",
+      "scenario": "vda_registration_failure",
+      "product": "Virtualization",
+      "version": "Windows Server 2022",
+      "query": "What are the prerequisites and capabilities of Hyper-V virtualization on Windows Server?",
+      "expectedDocIds": ["DOC-20"],
+      "expectedKeywords": ["Hyper-V"]
+    }
+  ]
+}

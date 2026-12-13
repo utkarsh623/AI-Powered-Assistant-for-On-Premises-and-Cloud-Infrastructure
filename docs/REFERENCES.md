@@ -47,6 +47,15 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [infiniflow/ragflow](https://github.com/infiniflow/ragflow) | ~94.4k | Apache-2.0 | Structure-aware chunking ideas preserving tables, code blocks, and warning/prerequisite adjacency. |
 | [googleapis/js-genai](https://github.com/googleapis/js-genai) | ~1.7k | Apache-2.0 | Official `@google/genai` SDK (`embedContent`, `outputDimensionality: 768` for `gemini-embedding-2`). |
 
+## Phase 5 Repositories
+
+| Repository | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [pgvector/pgvector](https://github.com/pgvector/pgvector) | ~23k | PostgreSQL License | Cosine similarity `<=>` ranking inside hybrid RRF retrieval. |
+| [supabase-community/nextjs-openai-doc-search](https://github.com/supabase-community/nextjs-openai-doc-search) | ~1.7k | Apache-2.0 | Postgres RPC retrieval and token-budgeted context assembly pattern. |
+| [onyx-dot-app/onyx](https://github.com/onyx-dot-app/onyx) | ~33.8k | MIT (Community Edition) | Hybrid lexical+semantic search weighting and near-duplicate filtering concepts. |
+| [google-gemini/cookbook](https://github.com/google-gemini/cookbook) | ~18k | Apache-2.0 | Gemini query-embedding usage patterns and RAG retrieval guidance. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

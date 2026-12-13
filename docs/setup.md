@@ -67,5 +67,18 @@ npm run ingest -- --dry-run --limit 3
 
 # Live bulk ingestion into Supabase + Gemini (requires server/.env)
 npm run ingest
+npm run ingest   # Second run skips unchanged documents by content_hash
 npm run coverage
+```
+
+## 6. Retrieval Benchmark CLI (`/server`)
+```powershell
+cd server
+
+# Compare keyword, semantic, and hybrid modes across the 12-query set
+# (fetches the 20 curated docs and uses deterministic local projection when offline)
+npm run benchmark:retrieval
+
+# Run live against Supabase hybrid_search + Gemini embeddings (requires server/.env)
+npm run benchmark:retrieval -- --live
 ```

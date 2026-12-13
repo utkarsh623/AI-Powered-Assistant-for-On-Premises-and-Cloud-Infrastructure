@@ -17,4 +17,9 @@ InfraAssist separates client presentation, authentication, API orchestration/RAG
   - Admin actions (`documents`, `chunks`, `ingestion_jobs`, `eval_*`, and private Storage bucket `knowledge-docs`) require `private.is_admin()` (`profiles.role = 'admin'`).
   - `supabase/seed.sql` promotes the first administrator account by email without storing credentials in Git.
 
+## Retrieval Pipeline (Phase 5)
+1. **Signal Extraction (`queryAnalyzer.ts`):** Preserves error codes (`0x...`, `ERR_*`, `StuckOnBoot`), Event IDs, ports, host roles, and product/version hints without rewriting technical tokens away.
+2. **Three-Mode RRF Search (`retriever.ts`):** Calls `public.hybrid_search` in `keyword`, `semantic`, or `hybrid` mode using weight presets (`semantic`, `full_text`, `exact`).
+3. **Post-Processing (`postprocess.ts`):** Removes near-duplicate chunks (`>= 0.78` 3-shingle Jaccard), limits per-document concentration, enforces `RETRIEVAL_TOP_K` and token context budgets, scores evidence confidence, and flags version mismatches, conflicting versions, or outdated documents.
+
 *(Full architecture, data-flow, use-case, and ER Mermaid diagrams will be expanded alongside Phase 2–3 schema and endpoint details.)*

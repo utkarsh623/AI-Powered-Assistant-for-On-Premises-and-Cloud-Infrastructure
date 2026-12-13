@@ -63,3 +63,9 @@
 - **Context:** Naive fixed-character splitting breaks CLI commands across chunks or detaches warning/prerequisite notices from the command they guard, while deleting chunks before re-embedding drops searchable evidence on API failure.
 - **Decision:** Group warning/prerequisite admonitions with their following command/step block, keep fenced code blocks and GFM tables intact, embed all new chunks before modifying live chunks on ready-document reindex, and stage initial ingests so failed jobs resume only missing chunk embeddings.
 - **Consequences:** Safer advisory outputs and zero chunk loss or duplicate rows on repeated ingestion runs.
+
+## ADR-011: Explicit-Only Hard SQL Filters with Soft Entity Preservation in Retrieval
+- **Date:** 2026-12-13
+- **Context:** Users frequently omit product filters or mention protocol versions like `TLS 1.2` alongside Windows Server `2022`. Turning implicit keyword guesses into strict SQL `WHERE` filters drops valid cross-product answers (e.g., Windows Server TCP/IP docs vs. Networking).
+- **Decision:** Keep error codes, event IDs, ports, and host roles intact via `analyzeQuery`, pass explicit `exactTerms` to `hybrid_search`, apply hard `filter_product`/`filter_version` only when explicitly selected, and surface version mismatches, conflicting versions, and stale documents as explicit `VersionWarning` flags.
+- **Consequences:** Preserves high recall for exact error codes and cross-product issues while transparently warning users about version discrepancies.

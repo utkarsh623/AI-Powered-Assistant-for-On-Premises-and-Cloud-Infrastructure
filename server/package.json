@@ -20,7 +20,8 @@
     "test:rls": "vitest run --config vitest.rls.config.ts",
     "openapi:sync": "tsx scripts/export-openapi.ts",
     "ingest": "tsx scripts/ingest.ts",
-    "coverage": "tsx scripts/coverage.ts"
+    "coverage": "tsx scripts/coverage.ts",
+    "benchmark:retrieval": "tsx scripts/benchmark-retrieval.ts"
   },
   "dependencies": {
     "@google/genai": "^3.9.0",
