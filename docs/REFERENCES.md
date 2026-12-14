@@ -119,6 +119,13 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | [supabase/cli](https://github.com/supabase/cli) | ~2.5k | MIT | `supabase/config.jsonc` auth redirect URLs/rate limits (`email_sent`), `supabase db push` migration rollout, and logical `supabase db dump` backup procedure. |
 | [subosito/flutter-action](https://github.com/subosito/flutter-action) | ~2.6k | MIT | `subosito/flutter-action@v2` (`3.38.3`) in `.github/workflows/deploy.yml` for release Web and signed Android APK builds. |
 
+## Phase 13 Documentation & Thesis Tooling
+
+| Repository / Standard | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
+| :--- | :--- | :--- | :--- |
+| [mermaid-js/mermaid](https://github.com/mermaid-js/mermaid) | ~91k | MIT | GitHub-rendered Mermaid `flowchart`, `erDiagram` (12 tables), and `sequenceDiagram` architecture documentation in `docs/architecture.md`. |
+| `docs.github.com` conventions | Official Docs | CC-BY-4.0 / GitHub Docs | Fresh-clone README hierarchy, screenshot embedding, reproducible CLI blocks, and cross-linked `/docs` handbook structure. |
+
 ## Academic & Official Documentation Baseline (From Semester III Progress Report)
 - Vaswani et al. (2017), *Attention Is All You Need* (`arXiv:1706.03762`)
 - Reimers & Gurevych (2019), *Sentence-BERT* (`arXiv:1908.10084`)

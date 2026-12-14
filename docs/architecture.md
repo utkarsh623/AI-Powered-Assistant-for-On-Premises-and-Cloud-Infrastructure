@@ -1,55 +1,314 @@
-# System Architecture
+# InfraAssist Architecture Reference
 
-InfraAssist separates client presentation, authentication, API orchestration/RAG, and storage so that no client directly executes AI calls or bypasses Row Level Security (RLS).
+InfraAssist separates client authentication, REST/SSE orchestration, database isolation, vector/lexical retrieval, grounded answer generation, privacy-first log redaction, and reproducible thesis evaluation into modular layers.
 
-## Components
-1. **Flutter Client (`/app`):** Targets Web (Firebase Hosting) and Android (signed APK). Communicates directly with Supabase **only for authentication** (`signUp`, `signIn`, password reset, session refresh). All application data, chat streaming, ingestion, and evaluation calls go exclusively to the Express 5 API with the user's Supabase JWT.
-2. **Express 5 API (`/server`):** Strict TypeScript backend exposing `/api/v1` endpoints. Validates configuration at startup, enforces Helmet security headers, CORS, rate limits, daily quotas, Zod request schemas, Pino redaction, and JWT verification. Creates user-scoped Supabase clients for user endpoints so Postgres RLS applies end-to-end.
-3. **AI Provider Layer (`/server/src/rag`, `/server/src/ingestion`):** Wraps `gemini-embedding-2` (768 dimensions) and `gemini-3.8-flash` behind TypeScript interfaces for testability and model swappability.
-4. **Supabase Data Layer (`/supabase`):** PostgreSQL with `pgvector` (768-dim HNSW cosine), `tsvector` GIN full-text index, `pg_trgm` trigram index, RLS policies, and private Storage buckets.
+---
 
-## Database Schema & Security Model (Phase 2)
-- **Core Tables (12):** `profiles`, `documents`, `chunks`, `ingestion_jobs`, `conversations`, `messages`, `message_citations`, `feedback`, `eval_questions`, `eval_runs`, `eval_results`, `eval_scores`.
-- **Hybrid Search (`public.hybrid_search`):** Combines semantic (`extensions.vector(768)`), full-text (`tsvector`), and exact-code (`pg_trgm` + regex boundary) rankings with Reciprocal Rank Fusion, filtered by `product`, `version`, and `status = 'ready'`.
-- **Security Boundaries:**
-  - `anon` role has zero table/function privileges.
-  - `authenticated` users can only read `ready` documents/chunks, read/update only their own `profiles.name`, and manage only their own `conversations`, `messages`, `message_citations`, and `feedback`.
-  - Admin actions (`documents`, `chunks`, `ingestion_jobs`, `eval_*`, and private Storage bucket `knowledge-docs`) require `private.is_admin()` (`profiles.role = 'admin'`).
-  - `supabase/seed.sql` promotes the first administrator account by email without storing credentials in Git.
+## 1. End-to-End System Architecture
 
-## Retrieval Pipeline (Phase 5)
-1. **Signal Extraction (`queryAnalyzer.ts`):** Preserves error codes (`0x...`, `ERR_*`, `StuckOnBoot`), Event IDs, ports, host roles, and product/version hints without rewriting technical tokens away.
-2. **Three-Mode RRF Search (`retriever.ts`):** Calls `public.hybrid_search` in `keyword`, `semantic`, or `hybrid` mode using weight presets (`semantic`, `full_text`, `exact`).
-3. **Post-Processing (`postprocess.ts`):** Removes near-duplicate chunks (`>= 0.78` 3-shingle Jaccard), limits per-document concentration, enforces `RETRIEVAL_TOP_K` and token context budgets, scores evidence confidence, and flags version mismatches, conflicting versions, or outdated documents.
+```mermaid
+flowchart TD
+  subgraph Clients["Client Layer (Flutter 3.38)"]
+    WebApp["Flutter Web SPA (Firebase Hosting)"]
+    AndroidApp["Flutter Android App (Signed Release APK)"]
+  end
 
-## Grounded Answer Pipeline (Phase 6)
-1. **Pre-Generation Guards (`prompts.ts`):** Detects pure prompt-injection / exfiltration attempts (`insufficient_evidence`) and underspecified vague questions (`needs_more_info`) without generating procedural steps.
-2. **Evidence Threshold Gate (`groundedChat.ts`):** In `rag` mode, checks hybrid retrieval results against `MIN_EVIDENCE_SCORE`; if below threshold, streams a structured `insufficient_evidence` refusal instead of calling the LLM.
-3. **Streaming Generation (`llm.ts`):** Uses `AnswerProvider` (`GeminiAnswerProvider` over `@google/genai` `models.generateContentStream`) with sanitized untrusted delimiters, eight structured Markdown sections (`Summary`, `Possible causes` separating observed vs. suspected causes, `Prerequisites`, `Checks in order`, `Verification`, `Cautions` marking disruptive steps `"review with a qualified engineer"`, `When to escalate`, `Sources`), and typed handling for timeouts, quota limits, safety blocks, and client disconnects. Supports admin-only `llm_only` baseline comparisons.
-4. **Post-Stream Verification (`citationVerifier.ts`):** Validates every streamed `[S#]` citation and URL against retrieved chunks, strips invalid citations and unverified links, flags `citations_verified`, emits `citations` + `done` SSE events, and persists verified rows to `messages` and `message_citations`.
+  subgraph AuthLayer["Identity Layer"]
+    SupaAuth["Supabase Auth (Email, Password Recovery, JWT)"]
+  end
 
-## Flutter Client Architecture (Phase 7)
-1. **Auth & Guarded Routing (`app_router.dart`, `auth_repository.dart`):** `SupabaseAuthRepository` handles sign up, sign in, sign out, and password recovery (`kIsWeb` origin URL on Web; `io.infraassist.app://reset-password` custom scheme on Android). `GoRouter` guards `/chat`, `/history`, `/sources/:chunkId`, `/admin`, and `/evaluation`.
-2. **Cross-Platform SSE Networking (`api_client.dart`, `sse_parser.dart`, `web_fetch_adapter*.dart`):** Uses `Dio` with Bearer token injection and `WebFetchHttpClientAdapter` (`fetch_client`) on Web so `POST /api/v1/chat` streams incrementally across both Chrome/Web and Android, mapping cold-start timeouts (`server is waking up`), offline state, and `429` rate-limit/quota errors cleanly.
-3. **Responsive UI & Features (`chat/`, `history/`, `sources/`, `admin/`, `evaluation/`, `logs/`, `responsive_shell.dart`):** Adapts `NavigationRail` vs. `NavigationBar` via `LayoutBuilder`, renders light/dark Material 3 themes, demo prompts, product/version filters, copyable fenced-code blocks, expandable source cards, thumbs up/down feedback with comments, history rename/delete dialogs, admin knowledge-source screens (multipart file upload via `file_picker` with live progress, allow-listed URL import, product/status filters, metadata editing, in-app delete confirmation, reindexing, paginated chunk preview, ingestion job error/resume controls, scenario coverage metrics, and feedback review), the Thesis Evaluation Dashboard (`fl_chart` multi-run quality & latency bar charts, model/settings comparison cards, human `0–2` scoring separated from AI-judge scores, 6-class failure labelling, question bank filters, and CSV export), and the Synthetic Log Analysis workflow (`logs_screen.dart` 3-step file/paste/sample input -> redacted review -> approved grounded troubleshooting).
+  subgraph APIServer["Backend API (Node.js 24 LTS + Express 5 + TypeScript)"]
+    Middleware["Helmet, CORS, Pino Redaction, Request ID, JWT Auth, Rate Limiter, Shared Quota"]
+    Ingestion["Ingestion Pipeline (unpdf, Cheerio, Readability, Turndown, Section Chunker)"]
+    Retriever["Hybrid Retriever (Query Analyzer, RRF Postprocessor, Version Checks)"]
+    Grounded["Grounded Chat Responder (System Prompt, Guards, SSE Stream, Citation Verifier)"]
+    LogSanitizer["Log Analyzer (Memory Buffer Scrub, Secret Redactor, Signal Extractor)"]
+    EvalRunner["Evaluation Engine (Metrics, Isolated Corpus Tuning, Formula-Safe CSV Export)"]
+  end
 
-## Evaluation Architecture (Phase 9)
-1. **Benchmarks (`/eval/questions/`):** Curated `benchmark_30.json` (`test` split: `10 setup`, `10 troubleshooting`, `5 error_message`, `5 unsupported`), `tuning_questions.json` (`tuning` split: `10` non-overlapping queries), and human review table `REVIEW.md`.
-2. **Metrics & Execution (`/server/src/evaluation/`):** `metrics.ts` computes Hit@k, MRR, claim-by-claim citation support, refusal correctness, empirical median/p95 latency, separated human vs. AI-judge averages, and failure label counts. `runner.ts` and `suite.ts` execute runs against live `Retriever`/`AnswerProvider` or isolated chunk-size corpora without mutating production chunks, preserving all error cases.
-3. **API & CLI (`adminEvaluation.ts`, `scripts/run-eval.ts`):** Supports question import (`POST /admin/evaluation/questions/import`), run execution (`POST /admin/evaluation/runs/:id/execute`), failure taxonomy patching (`PATCH /admin/evaluation/results/:id`), human scoring, cross-run/per-run formula-safe CSV export (`export.ts`), and single-command reproduction via `npm run eval`.
+  subgraph DataLayer["Data & Vector Store (Supabase Managed)"]
+    Postgres["PostgreSQL 17 + RLS + pgvector (768-dim HNSW) + FTS (GIN) + pg_trgm"]
+    Storage["Private Storage Bucket (knowledge-docs)"]
+  end
 
-## Log Analysis Privacy Pipeline (Phase 10)
-1. **Validation & Zero Raw Retention (`logs/validation.ts`, `routes/v1.ts`):** `.log` and `.txt` uploads use in-memory `multer` buffering (`<= 256 KB`), verify extension/binary magic signatures/fatal UTF-8 decoding, and zero-fill raw buffers inside `finally` blocks (`rawDeleted: true`) without database or Storage persistence.
-2. **Local Redaction & Signal Extraction (`logs/redactor.ts`, `logs/extractor.ts`):** Stage 1 (`POST /api/v1/logs/upload` and `POST /api/v1/logs/analyze`) redacts PEM blocks, API keys, Bearer/JWT tokens, Azure SAS/`SharedAccessKey`, URIs/key-value passwords, emails, IPv4/IPv6 addresses, and UNC/XML/key-value/FQDN hostnames locally (`externalCallMade: false`) while extracting timestamps, log levels, error codes, Event IDs, and nearby redacted context lines.
-3. **Explicit Approval & Grounded Retrieval (`services/logs.ts`):** Stage 2 (`POST /api/v1/logs/troubleshoot`) accepts the user-reviewed `approvedRedactedText` via `troubleshootApproved`, defensively re-redacts any edited log lines and optional `userQuestion`, applies `detectPromptInjection` and `assertWithinDailyQuota`, queries hybrid RAG retrieval (`Retriever`), generates a structured answer with `AnswerProvider`, and verifies `[S#]` citations via `verifyCitationsAndAnswer`.
+  subgraph AIModels["Swappable AI Interfaces (Gemini API)"]
+    EmbedModel["EmbeddingProvider (gemini-embedding-2, 768 dims normalized)"]
+    ChatModel["AnswerProvider (gemini-3.8-flash)"]
+  end
 
-## Security & Quality Assurance Architecture (Phase 11)
-1. **OWASP API Defense Layers:** Fail-fast startup config, Helmet headers, `no-store` authenticated cache policy, strict CORS origin check, Zod `.strict()` schema rejection, per-user rate limits, unified `chat + logs` daily quota (`quota.ts`), SSRF DNS-on-every-hop + streaming byte-cap (`extractors.ts`), Postgres RLS with `private.is_admin()`, and zeroed upload buffers.
-2. **Verification Matrix (`docs/test-report.md`):** Automated Vitest suites cover unit modules, Supertest API contracts, OWASP API1–API10 (`security.owasp.test.ts`), 10 concurrent users (`concurrency.test.ts`), stateful multi-user API E2E (`e2e.lifecycle.test.ts`), SQL RLS audits (`migrations.test.ts` + `rls.integration.test.ts`), and full Git-history secret scanning (`scripts/scan-secrets.ts` + `.gitleaks.toml`), paired with Flutter unit, accessible `2.0x` widget, and `integration_test` E2E verification.
+  WebApp -->|"Auth Only"| SupaAuth
+  AndroidApp -->|"Auth & Deep Link"| SupaAuth
+  WebApp -->|"HTTPS REST + Fetch ReadableStream SSE + Bearer JWT"| Middleware
+  AndroidApp -->|"HTTPS REST + IO Stream SSE + Bearer JWT"| Middleware
 
-## Deployment & Operations Architecture (Phase 12)
-1. **API & Container (`render.yaml`, `server/Dockerfile`):** Render Blueprint binds Express 5 cleanly to `0.0.0.0:$PORT`, enables single-hop `trust proxy` in `production`, exposes fast `/api/v1/health` checks, sets `autoDeploy: false`, and verifies live health, CORS, SPA fallback, and SSE streams via `server/scripts/smoke-test.ts`.
-2. **Web & Android (`firebase.json`, `app/android/app/build.gradle.kts`):** Firebase Hosting serves `app/build/web` with SPA rewrites to `/index.html` and strict no-cache headers for bootstrap files; Android pairs branded adaptive/mipmap launcher icons with strict fail-closed `key.properties` / `INFRAASSIST_KEYSTORE_*` release signing.
-3. **Test-Gated CI/CD (`.github/workflows/deploy.yml`):** Invokes reusable `ci.yml` (`secret-scan`, `server-ci`, `app-ci`) before triggering Supabase migrations, Render deploy hooks, Firebase release hosting, signed release APK artifacts, and post-deploy smoke checks.
+  Middleware --> Ingestion
+  Middleware --> Retriever
+  Middleware --> Grounded
+  Middleware --> LogSanitizer
+  Middleware --> EvalRunner
 
-*(Full architecture, data-flow, use-case, and ER Mermaid diagrams will be expanded alongside Phase 2–3 schema and endpoint details.)*
+  Ingestion -->|"Service Role Admin Write"| Postgres
+  Ingestion -->|"Raw Docs"| Storage
+  Ingestion --> EmbedModel
+
+  Retriever -->|"User-Scoped RLS hybrid_search RPC"| Postgres
+  Retriever --> EmbedModel
+
+  Grounded --> Retriever
+  Grounded --> ChatModel
+  Grounded -->|"Verified Messages & Citations (RLS)"| Postgres
+
+  LogSanitizer -->|"Stage 2 Only After Approval"| Grounded
+  EvalRunner -->|"Admin Benchmark & Scores"| Postgres
+  EvalRunner --> ChatModel
+  EvalRunner --> EmbedModel
+```
+
+---
+
+## 2. Database Entity-Relationship Diagram (PostgreSQL 17 + `pgvector`)
+
+All twelve public tables enable PostgreSQL Row Level Security (`ENABLE ROW LEVEL SECURITY`), enforce explicit least-privilege `GRANT`s, and isolate admin checks inside `private.is_admin()`.
+
+```mermaid
+erDiagram
+  profiles {
+    uuid id PK
+    text name
+    text role
+    timestamptz created_at
+    timestamptz updated_at
+  }
+
+  documents {
+    uuid id PK
+    text title
+    text source_url
+    text product
+    text version
+    text doc_type
+    timestamptz retrieved_at
+    text content_hash UK
+    text storage_path
+    text status
+    uuid created_by FK
+  }
+
+  chunks {
+    uuid id PK
+    uuid document_id FK
+    integer position
+    text heading_path
+    text content
+    integer token_count
+    vector_768 embedding
+    tsvector fts
+  }
+
+  ingestion_jobs {
+    uuid id PK
+    uuid document_id FK
+    text status
+    text stage
+    integer processed_chunks
+    integer total_chunks
+    text error_message
+    uuid started_by FK
+  }
+
+  conversations {
+    uuid id PK
+    uuid user_id FK
+    text title
+    text product_filter
+    text version_filter
+    timestamptz updated_at
+  }
+
+  messages {
+    uuid id PK
+    uuid conversation_id FK
+    text role
+    text mode
+    text status
+    text content
+    integer latency_ms
+    text model
+    boolean citations_verified
+  }
+
+  message_citations {
+    uuid id PK
+    uuid message_id FK
+    uuid chunk_id FK
+    text citation_label
+    integer rank
+    double_precision score
+  }
+
+  feedback {
+    uuid id PK
+    uuid message_id FK
+    uuid user_id FK
+    smallint rating
+    text comment
+  }
+
+  eval_questions {
+    uuid id PK
+    text category
+    text product
+    text version
+    text symptom
+    text question_text
+    text expected_checks
+    text expected_source
+    boolean is_unsupported
+    text split
+    uuid created_by FK
+  }
+
+  eval_runs {
+    uuid id PK
+    text name
+    text mode
+    text chat_model
+    text embed_model
+    jsonb settings_json
+    text status
+    uuid created_by FK
+  }
+
+  eval_results {
+    uuid id PK
+    uuid run_id FK
+    uuid question_id FK
+    text answer
+    text status
+    uuid[] retrieved_chunk_ids
+    integer latency_ms
+    boolean hit_at_k
+    double_precision mrr
+    double_precision citation_support_rate
+    boolean refusal_correct
+    text failure_label
+  }
+
+  eval_scores {
+    uuid id PK
+    uuid result_id FK
+    uuid reviewer_id FK
+    smallint correctness
+    smallint clarity
+    text notes
+    boolean is_ai_judge
+  }
+
+  profiles ||--o{ documents : "creates"
+  profiles ||--o{ ingestion_jobs : "starts"
+  profiles ||--o{ conversations : "owns"
+  profiles ||--o{ feedback : "submits"
+  profiles ||--o{ eval_questions : "authors"
+  profiles ||--o{ eval_runs : "runs"
+  profiles ||--o{ eval_scores : "scores"
+  documents ||--o{ chunks : "contains"
+  documents ||--o{ ingestion_jobs : "tracked_by"
+  conversations ||--o{ messages : "contains"
+  messages ||--o{ message_citations : "cites"
+  chunks ||--o{ message_citations : "referenced_in"
+  messages ||--o{ feedback : "rated_by"
+  eval_runs ||--o{ eval_results : "produces"
+  eval_questions ||--o{ eval_results : "evaluated_in"
+  eval_results ||--o{ eval_scores : "scored_by"
+```
+
+---
+
+## 3. Runtime Sequence Diagrams
+
+### 3.1 Grounded Question-Answering SSE Flow (`POST /api/v1/chat`)
+
+```mermaid
+sequenceDiagram
+  actor User
+  participant App as Flutter App
+  participant API as Express 5 API
+  participant DB as Supabase Postgres (User RLS)
+  participant Embed as Gemini Embedding
+  participant LLM as Gemini 3.8 Flash
+
+  User->>App: Submit question + filters
+  App->>API: POST /api/v1/chat (Bearer JWT)
+  API->>DB: auth.getUser(JWT) & profiles lookup
+  API->>API: Check rate limit + shared daily quota
+  API->>API: detectPromptInjection() & assessQueryClarity()
+  alt Pure injection or vague query
+    API-->>App: SSE meta -> citations -> done (deterministic refusal / clarification)
+  else Valid troubleshooting or setup query
+    API->>API: Extract product, version, error codes & ports (analyzeQuery)
+    API->>Embed: embedOne(normalizedQuery, task='query', 768 dims)
+    API->>DB: RPC hybrid_search(semantic + FTS GIN + trigram exact via RRF)
+    API->>API: Deduplicate, enforce token budget & check MIN_EVIDENCE_SCORE
+    alt Evidence below threshold
+      API-->>App: SSE deterministic insufficient_evidence refusal
+    else Sufficient grounded chunks [S1..Sk]
+      API->>LLM: Stream prompt with untrusted-input XML delimiters
+      loop Incremental chunks
+        LLM-->>API: Text delta
+        API-->>App: SSE token delta
+      end
+      API->>API: verifyCitationsAndAnswer() strips invalid [S#] & unverified URLs
+      API->>DB: Persist assistant message + message_citations (RLS)
+      API-->>App: SSE citations + done
+    end
+  end
+```
+
+### 3.2 Two-Stage Privacy-Preserving Log Analysis (`POST /api/v1/logs/*`)
+
+```mermaid
+sequenceDiagram
+  actor Admin as Operator / Admin
+  participant App as Flutter /logs Screen
+  participant API as Express Logs Service
+  participant RAM as Local Memory Redactor
+  participant RAG as Grounded RAG Pipeline
+
+  Admin->>App: Select synthetic .log/.txt file (<= 256 KB) or paste text
+  App->>API: POST /api/v1/logs/upload or /logs/analyze
+  API->>RAM: Validate UTF-8 / binary magic & redact secrets, emails, IPs, hosts
+  API->>RAM: Buffer.fill(0) in finally block (zero raw disk/DB write)
+  API-->>App: Return redactedText, signals, counts (externalCallMade: false)
+  Admin->>App: Inspect/edit redacted preview & click Approve & Troubleshoot
+  App->>API: POST /api/v1/logs/troubleshoot (approvedRedactedText)
+  API->>RAM: Defensively re-redact user edits & userQuestion + check quota
+  API->>RAG: Retrieve official docs via extracted error codes & generate cited checks
+  RAG-->>App: Grounded answer + verified [S#] source cards
+```
+
+---
+
+## 4. Production Deployment Topology
+
+```mermaid
+flowchart LR
+  Browser["User Browser (Chrome / Desktop / Mobile Web)"] -->|"HTTPS GET"| FB["Firebase Hosting (app/build/web SPA + /** -> /index.html)"]
+  Phone["Android Phone (Signed Release APK)"] -->|"Auth & io.infraassist.app://"| SupaAuth["Supabase Auth"]
+  Browser -->|"Auth Only (JWT)"| SupaAuth
+  Browser -->|"HTTPS REST / SSE (CORS Allow-List)"| Render["Render Free Web Service (Node 24 + Express 5 on 0.0.0.0:PORT)"]
+  Phone -->|"HTTPS REST / SSE (Bearer JWT)"| Render
+  Render -->|"RLS Queries + Service Ingestion"| SupaDB["Supabase PostgreSQL 17 + pgvector + Storage"]
+  Render -->|"HTTPS API"| Gemini["Google Gemini API (Embeddings + Flash Chat)"]
+  GitHub["GitHub Actions (ci.yml verify -> deploy.yml)"] -->|"gitleaks + 57 Server + 22 Flutter Tests"| Render
+  GitHub -->|"Test-Gated Deploy"| FB
+  GitHub -->|"supabase db push"| SupaDB
+```
+
+---
+
+## 5. Implemented Subsystem Details
+
+- **Authentication & Role Separation:** Flutter communicates with Supabase directly *only* for authentication (sign up, login, logout, password recovery redirects on Web and Android custom URI scheme `io.infraassist.app://reset-password`). All application queries and AI workflows route through Express 5 under `/api/v1`.
+- **Database Schema & RLS Security:** Core 12-table schema, `pgvector` HNSW cosine index, FTS GIN index, trigram exact-code index, `hybrid_search` Reciprocal Rank Fusion function, private `knowledge-docs` Storage bucket, and least-privilege RLS policies (`private.is_admin()`). See [decisions.md](decisions.md) (`ADR-002`, `ADR-004`).
+- **Express 5 API & Ingestion:** Fail-fast Zod `.strict()` schema validation, Helmet headers, strict CORS allow-lists, per-user rate limits, shared `chat + logs` UTC-day quota enforcement, Pino credential redaction, bounded remote URL SSRF checks (manual redirects + public DNS checks on every hop + streaming byte cap), HTML DOM cleaning (`Cheerio` + `Readability` + `Turndown`), PDF extraction (`unpdf`), and section-aware chunking with resumable tracked jobs (`ADR-006`, `ADR-017`, `ADR-018`).
+- **Evaluation & Quality Gates:** Automated 30-question test split + 10-question tuning split evaluation runner (`server/src/evaluation/`), isolated chunk-size corpus testing, separated human `0–2` vs. AI-judge scores, formula-safe CSV export, OWASP API Top 10 regression suite, 10-concurrent-user free-tier verification, Git-history secret scanner, and CI-gated deployment (`deploy.yml` requiring passing `ci.yml`).
