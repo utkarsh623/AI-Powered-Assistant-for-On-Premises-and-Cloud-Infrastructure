@@ -104,9 +104,16 @@
 - Documented Supabase/Render/Firebase/Android rollout, free-tier DB backup (`supabase db dump`) and rollback steps, cold-start/7-day DB pausing/2-email/hour SMTP warnings, and Demo-Day checklist in `docs/deployment.md` + `docs/setup.md`.
 - Verified server checks (`format:check`, `lint`, `typecheck`, `14` Vitest files / `57` tests passing, `tsc` build, `0` `npm audit` vulnerabilities) and Flutter checks (`dart format --set-exit-if-changed`, `flutter analyze` `0` issues, `21` unit/widget tests + `1` headless `integration_test`, `flutter build web --release`, `flutter build apk --debug`, plus fail-closed `assembleRelease` signing guard). *(Live Supabase DB push, Render/Firebase deployment, keystore creation, and live URL/Android phone smoke tests await cloud accounts, `server/.env`, and local signing keystore.)*
 
+### Phase 13: Documentation and Thesis Support (Completed)
+- Replaced [README.md](../README.md) with a fresh-clone developer and evaluator guide embedding 5 rasterized Flutter UI previews (`docs/screenshots/01-login.png`–`05-log-redaction-approval.png`) captured via `app/test/screenshot_capture_test.dart`, setup prerequisites, live/offline test commands, and complete `/docs` index.
+- Expanded [docs/architecture.md](architecture.md) with complete Mermaid system architecture, 12-table PostgreSQL/`pgvector` ER diagram, SSE chat & 2-stage log redaction sequence diagrams, and production deployment topology.
+- Updated [docs/api.md](api.md) (`/api/v1` REST + SSE reference synchronized with `docs/openapi.yaml`), [docs/user-guide.md](user-guide.md) (standard user & administrator manual), and [docs/REFERENCES.md](REFERENCES.md) (Phase 13 conventions & Mermaid attribution).
+- Authored [docs/evaluation-report.md](evaluation-report.md) (held-out 30-question + 10-tuning split design, formulas, offline verification, and live `npm run eval` reproduction without fabricating metrics) and [docs/thesis-notes.md](thesis-notes.md) (limitations & future work, revised progress-report tech sections replacing the Semester III Python/Streamlit/ChromaDB stack, 7-chapter dissertation outline, 16-slide defense outline, 7-minute demo script, and 30 codebase-grounded viva questions & answers).
+- Verified complete final offline checks: server (`format:check`, `lint`, `typecheck`, `14` Vitest files / `57` tests, `tsc` build, `0` `npm audit` vulnerabilities) and Flutter (`dart format`, `flutter analyze` `0` issues, `22` unit/widget tests + `1` headless `integration_test`, Web `--release` build).
+
 ---
 
-## Upcoming Phases
+## Phase Matrix (Phases 0–13 Implemented)
 
 | Phase | Name | Target Window | Status |
 | :--- | :--- | :--- | :--- |
@@ -121,7 +128,23 @@
 | Phase 10 | Log Analysis (Optional) | Apr 2027 | Completed (tests, secret-leakage proof, web & APK builds green; live `.env` E2E pending) |
 | Phase 11 | Quality and Security | May 2027 | Completed (56 server + 22 Flutter tests, 0 vulnerabilities, 0 secret leaks, test report done) |
 | Phase 12 | Deployment | May 2027 | Configs, CI/CD, signing, backup/rollback & docs green; live cloud/phone smoke pending accounts |
-| Phase 13 | Documentation and Thesis Support | May 2027 | Pending |
+| Phase 13 | Documentation and Thesis Support | May 2027 | Completed (README + 5 UI screenshots, Mermaid diagrams, guides, eval/test reports, 30 viva Q&As) |
+
+---
+
+## Final Acceptance Checklist Status
+
+- `[ ]` Sign up, log in and password reset work on the live app *(implemented & widget/E2E tested offline; live verification awaits Supabase/Firebase/APK deployment).*
+- `[ ]` An admin can upload, index, update and delete documents *(implemented & API/widget tested offline; live corpus run awaits `server/.env`).*
+- `[ ]` Supported questions get cited answers; each citation opens the right passage *(verified in E2E/widget suites; live corpus run awaits `.env`).*
+- `[ ]` Unsupported questions are refused; vague ones ask for detail *(verified in `groundedChat.test.ts`, `api.test.ts`, and `benchmark_30.json`).*
+- `[ ]` All four demo scenarios work *(curated corpus `DOC-01`–`DOC-20` & scenario checks verified offline; live UI check awaits `.env`).*
+- `[ ]` Users cannot see each other's data *(RLS SQL + OWASP/E2E/concurrency suites green; live `npm run test:rls` awaits `server/.env`).*
+- `[x]` No secrets in Git, logs or the app build *(verified via `npm run audit:secrets`, Pino log redaction, `.gitleaks.toml`, `.gitignore`, and untracked `key.properties` guard).*
+- `[~]` All tests and CI pass *(all `57` server tests + `23` Flutter tests + `0` lint/type/audit errors pass locally; GitHub Actions runs on push to `main`).*
+- `[~]` Web app, API and APK are delivered *(Web release bundle & Express `dist/` build locally cleanly; live URL + signed release APK await Firebase/Render accounts & `keytool` keystore).*
+- `[ ]` Evaluation results come from real runs *(suite built without fabricated metrics; live `npm run eval` + dual-human scoring await `server/.env`).*
+- `[x]` Documentation and references are complete *(Phase 13 docs, screenshots, Mermaid diagrams, guides, thesis notes & references complete).*
 
 ---
 
