@@ -154,10 +154,34 @@ export function isRetryableError(err: unknown): boolean {
   return false;
 }
 
+export function extractRetryDelayMs(err: unknown): number | null {
+  if (!err || typeof err !== 'object') return null;
+  const msg = (err as { message?: unknown }).message;
+  if (typeof msg !== 'string') return null;
+
+  const textMatch = /retry in\s+(\d+(?:\.\d+)?)\s*s/i.exec(msg);
+  if (textMatch?.[1]) {
+    const secs = Number.parseFloat(textMatch[1]);
+    if (Number.isFinite(secs) && secs >= 0) {
+      return Math.ceil(secs * 1000);
+    }
+  }
+
+  const jsonMatch = /"retryDelay"\s*:\s*"(\d+(?:\.\d+)?)s"/i.exec(msg);
+  if (jsonMatch?.[1]) {
+    const secs = Number.parseFloat(jsonMatch[1]);
+    if (Number.isFinite(secs) && secs >= 0) {
+      return Math.ceil(secs * 1000);
+    }
+  }
+
+  return null;
+}
+
 export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions = {}): Promise<T> {
-  const maxRetries = options.maxRetries ?? 4;
-  const baseDelayMs = options.baseDelayMs ?? 500;
-  const maxDelayMs = options.maxDelayMs ?? 15_000;
+  const maxRetries = options.maxRetries ?? 6;
+  const baseDelayMs = options.baseDelayMs ?? 1_000;
+  const maxDelayMs = options.maxDelayMs ?? 70_000;
   const sleep = options.sleepFn ?? defaultSleep;
 
   let lastError: unknown;
@@ -173,9 +197,18 @@ export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions =
       if (attempt === maxRetries || !isRetryableError(err)) {
         throw err;
       }
+      const serverDelayMs = extractRetryDelayMs(err);
+      if (serverDelayMs !== null && serverDelayMs > 120_000) {
+        // Long delays (e.g., hours for daily RPD caps) cannot clear within request retries.
+        throw err;
+      }
       const expDelay = Math.min(maxDelayMs, baseDelayMs * 2 ** attempt);
-      const jitter = Math.floor(Math.random() * Math.max(50, Math.floor(expDelay * 0.25)));
-      await sleep(expDelay + jitter);
+      const effectiveBase =
+        serverDelayMs !== null
+          ? Math.min(maxDelayMs, Math.max(expDelay, serverDelayMs + 500))
+          : expDelay;
+      const jitter = Math.floor(Math.random() * Math.max(50, Math.floor(effectiveBase * 0.15)));
+      await sleep(effectiveBase + jitter);
     }
   }
 

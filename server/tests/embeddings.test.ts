@@ -80,6 +80,48 @@ describe('Embedding helpers & GeminiEmbeddingProvider', () => {
     expect(delays[1]).toBeGreaterThanOrEqual(100);
   });
 
+  it('honors server retryDelay for RPM 429s and aborts immediately on multi-hour daily caps', async () => {
+    const delays: number[] = [];
+    let rpmAttempts = 0;
+    const res = await withRetry(
+      async () => {
+        rpmAttempts += 1;
+        if (rpmAttempts === 1) {
+          const err = new Error('Please retry in 24.4s') as Error & { status?: number };
+          err.status = 429;
+          throw err;
+        }
+        return 'recovered';
+      },
+      {
+        maxRetries: 2,
+        baseDelayMs: 100,
+        sleepFn: async (ms) => {
+          delays.push(ms);
+        },
+      }
+    );
+    expect(res).toBe('recovered');
+    expect(delays).toHaveLength(1);
+    expect(delays[0]).toBeGreaterThanOrEqual(24_500);
+
+    await expect(
+      withRetry(
+        async () => {
+          const err = new Error('Please retry in 16279s') as Error & { status?: number };
+          err.status = 429;
+          throw err;
+        },
+        {
+          maxRetries: 3,
+          sleepFn: async () => {
+            throw new Error('Should not sleep on multi-hour RPD cap');
+          },
+        }
+      )
+    ).rejects.toThrow(/16279s/);
+  });
+
   it('embeds batches independently per chunk and enforces 768 dimensions', async () => {
     const embedMock = vi.fn(async ({ contents }: { contents: string }) => {
       const seed = (contents.length % 10) + 1;

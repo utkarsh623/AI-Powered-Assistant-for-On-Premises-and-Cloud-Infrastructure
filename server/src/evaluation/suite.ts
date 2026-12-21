@@ -123,7 +123,7 @@ export function createIsolatedChunkRetriever(params: {
           task: 'document',
           title: p.doc.title,
         })),
-        { concurrency: 4 }
+        { concurrency: 2 }
       );
 
       preparedCorpus = pending.map((item, idx) => ({
