@@ -122,7 +122,7 @@ cd ..
 # Authenticate once with Supabase CLI
 .\server\node_modules\.bin\supabase.cmd login
 .\server\node_modules\.bin\supabase.cmd --workdir . link --project-ref <your-project-ref>
-.\server\node_modules\.bin\supabase.cmd --workdir . db push
+.\server\node_modules\.bin\supabase.cmd --workdir . db push --remote
 ```
 *(If your hosted Postgres project restricts automated DDL on `storage.objects` policies, copy lines 431–482 from [supabase/migrations/20261213151344_rls_grants_and_storage.sql](supabase/migrations/20261213151344_rls_grants_and_storage.sql) into the Supabase SQL Editor and run once.)*
 

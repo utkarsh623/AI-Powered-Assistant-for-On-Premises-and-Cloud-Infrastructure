@@ -24,7 +24,7 @@ This guide covers end-to-end free-tier deployment across **Supabase**, **Render*
    cd "c:\Users\3pm20\OneDrive\Documents\upkar project"
    .\server\node_modules\.bin\supabase.cmd login
    .\server\node_modules\.bin\supabase.cmd --workdir . link --project-ref <your-project-ref>
-   .\server\node_modules\.bin\supabase.cmd --workdir . db push
+   .\server\node_modules\.bin\supabase.cmd --workdir . db push --remote
    ```
    *(If managed permissions block `storage.objects` policies from CLI, copy lines 431–482 of `supabase/migrations/20261213151344_rls_grants_and_storage.sql` into the Supabase SQL Editor and run once.)*
 3. Configure **Supabase Dashboard -> Authentication -> URL Configuration**:

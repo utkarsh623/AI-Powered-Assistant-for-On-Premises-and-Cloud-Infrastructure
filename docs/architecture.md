@@ -301,7 +301,7 @@ flowchart LR
   Render -->|"HTTPS API"| Gemini["Google Gemini API (Embeddings + Flash Chat)"]
   GitHub["GitHub Actions (ci.yml verify -> deploy.yml)"] -->|"gitleaks + 57 Server + 22 Flutter Tests"| Render
   GitHub -->|"Test-Gated Deploy"| FB
-  GitHub -->|"supabase db push"| SupaDB
+  GitHub -->|"supabase db push --remote"| SupaDB
 ```
 
 ---

@@ -44,7 +44,7 @@ Once your free Supabase project is created and `server/.env` is populated with `
 # Link project and push migrations
 cd "c:\Users\3pm20\OneDrive\Documents\upkar project"
 .\server\node_modules\.bin\supabase.cmd --workdir . link --project-ref <your-project-ref>
-.\server\node_modules\.bin\supabase.cmd --workdir . db push
+.\server\node_modules\.bin\supabase.cmd --workdir . db push --remote
 
 # Sign up your admin account first, then promote in Supabase SQL Editor using supabase/seed.sql
 

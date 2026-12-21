@@ -35,7 +35,7 @@ jobs:
           SUPABASE_PROJECT_REF: ${{ vars.SUPABASE_PROJECT_REF }}
         run: |
           supabase --workdir . link --project-ref "$SUPABASE_PROJECT_REF"
-          supabase --workdir . db push
+          supabase --workdir . db push --remote --yes
 
   deploy-render:
     name: Trigger Render API Deploy
