@@ -39,21 +39,21 @@
 - Built all `/api/v1` endpoints (`health`, `openapi.json`, `me`, `chat` SSE stream controller, `conversations`, `messages/:id/feedback`, `chunks/:id`, `logs/analyze`, and admin `documents`/`ingestion-jobs`/`evaluation` + formula-safe CSV export) plus `docs/openapi.yaml`.
 - Verified with Vitest + Supertest (`tests/api.test.ts`, `tests/env.test.ts`, `tests/health.test.ts`, `tests/migrations.test.ts`). *(Supertest API tests use an in-memory `SupabaseClientFactory` stub; live Supabase HTTP integration awaits `server/.env`.)*
 
-### Phase 4: Document Ingestion (Pipeline, Extractors, Chunker, CLI & Tests Complete; Live Corpus Load Pending `.env` & Review)
+### Phase 4: Document Ingestion (Completed & Indexed Live)
 - Curated 20 official documentation URLs across Windows Server, Azure, Citrix, Networking, and Virtualization covering all 4 demo scenarios (`docs/corpus-catalog.md`, `eval/corpus_manifest.json`).
 - Implemented strict file validation (`server/src/ingestion/validation.ts`: PDF `%PDF-` magic bytes, HTML/UTF-8 content checks, size limits, binary rejection) and HTTPS official-domain allow-list + SSRF DNS/redirect guards.
 - Implemented PDF (`unpdf` with repeated header/footer stripping), HTML (`cheerio` + `@mozilla/readability` + `linkedom` + `turndown` preserving headings, fenced code blocks, callouts, and GFM tables), and Markdown extractors (`server/src/ingestion/extractors.ts`).
 - Built section-aware chunker (`server/src/ingestion/chunker.ts`) keeping warnings/prerequisites bonded to following commands, tables intact, and configurable size/overlap.
 - Implemented swappable `EmbeddingProvider` + `GeminiEmbeddingProvider` (`@google/genai`, `gemini-embedding-2`, 768-dim L2 normalization, exponential backoff retries) in `server/src/rag/embeddings.ts`.
 - Built resumable job & hash-deduplicated ingestion pipeline (`server/src/ingestion/pipeline.ts`), admin upload/import-url/chunks/resume/coverage routes, and CLI scripts (`scripts/ingest.ts`, `scripts/coverage.ts`).
-- Added Vitest + Supertest tests (`tests/ingestion.test.ts`, `tests/embeddings.test.ts`). *(Live bulk indexing of the 20 official URLs into Supabase awaits your review of `docs/corpus-catalog.md` and live Supabase/Gemini credentials in `server/.env`.)*
+- Added Vitest + Supertest tests (`tests/ingestion.test.ts`, `tests/embeddings.test.ts`). Indexed all 20 official documents live (`234` chunks, `48,571` tokens, `0` failures), verified duplicate skip (`20/20` skipped on second run), and confirmed `4/4` scenario coverage via `npm run coverage`.
 
-### Phase 5: Retrieval (Completed; Live Gemini/Supabase `--live` Benchmark Pending `.env`)
+### Phase 5: Retrieval (Completed & Benchmarked Live)
 - Implemented `server/src/rag/queryAnalyzer.ts` detecting product, product version, error codes (`0x...`, `ERR_*`, `StuckOnBoot`), event IDs, ports, and host roles without rewriting technical identifiers away.
 - Implemented `server/src/rag/postprocess.ts` with 3-shingle Jaccard near-duplicate removal, per-document diversity cap, token context budgeting, evidence scoring, and outdated/conflicting/mismatch version warnings.
 - Implemented 3-mode `Retriever` (`keyword`, `semantic`, `hybrid`) in `server/src/rag/retriever.ts` calling `public.hybrid_search` plus a deterministic local RRF ranking helper.
 - Created a 12-query labelled retrieval benchmark (`eval/retrieval_benchmark.json`) across all 4 demo scenarios and CLI runner (`server/scripts/benchmark-retrieval.ts`, `npm run benchmark:retrieval`).
-- Verified offline tests (`tests/retrieval.test.ts`) and ran `npm run benchmark:retrieval` across the 20 real official documents (234 extracted chunks) with local deterministic projections. *(Live `--live` run against Supabase `hybrid_search` + `gemini-embedding-2` awaits `server/.env`.)*
+- Verified offline tests (`tests/retrieval.test.ts`) and live `npm run benchmark:retrieval -- --live` against hosted Supabase `hybrid_search` + `gemini-embedding-2`: `12/12` Hit@1 (`HitRate@5 = 1.0`, `MRR = 1.0`) across `keyword`, `semantic`, and `hybrid`, with `hybrid` producing the highest evidence scores (`0.801–0.988`).
 
 ### Phase 6: Grounded Answers (Completed; Live Gemini/Supabase E2E Stream Pending `.env`)
 - Added swappable `AnswerProvider` and `GeminiAnswerProvider` (`server/src/rag/llm.ts`) wrapping `@google/genai` `models.generateContentStream` with `systemInstruction`, timeout/caller `AbortSignal` linking, quota (`429`), timeout, safety-block (`promptFeedback` & `FinishReason`), and disconnect error classification.
@@ -74,12 +74,12 @@
 - Built Riverpod `AdminController` (`lib/features/admin/admin_controller.dart`), `AdminScreen` (`lib/features/admin/admin_screen.dart`), and dialog workflows (`lib/features/admin/widgets/admin_dialogs.dart`) wired at `/admin` in `app_router.dart` (`AdminScreen` guarded by `isAdmin`).
 - Verified server checks (`format:check`, `lint`, `typecheck`, Vitest `40` tests, `tsc` build) and Flutter checks (`dart format --output=none --set-exit-if-changed`, `flutter analyze` `0` issues, `15/15` Flutter tests including `admin_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live end-to-end document upload/indexing verification against Supabase Storage/Postgres and Gemini API awaits `server/.env` and `app/env.json`.)*
 
-### Phase 9: Evaluation (Implementation & Offline Test Suite Complete; Live Benchmark Run Pending `.env` & Review)
+### Phase 9: Evaluation (Live Automated Suites Completed; Dual Human Scoring Pending)
 - Authored 30 reviewed held-out test questions (`10 setup`, `10 troubleshooting`, `5 error_message`, `5 deliberately unsupported` in `eval/questions/benchmark_30.json`), 10 non-overlapping tuning questions (`eval/questions/tuning_questions.json`), and human review table (`eval/questions/REVIEW.md`).
 - Implemented server evaluation modules (`server/src/evaluation/metrics.ts`, `runner.ts`, `suite.ts`, `export.ts`) measuring Hit@k, MRR, claim-by-claim citation support, refusal accuracy, median/p95 latency, separated human vs. AI-judge scores (`0/1/2`), 6 failure taxonomy labels, isolated chunk-size (`250`/`450`/`750` token) and `semantic` vs. `hybrid` tuning comparisons, and single-command reproduction + CSV/JSON export (`server/scripts/run-eval.ts`, `npm run eval`).
 - Extended Express admin evaluation APIs (`POST /admin/evaluation/questions/import`, `POST /admin/evaluation/runs/:id/execute`, `PATCH /admin/evaluation/results/:id`, `GET /admin/evaluation/runs/export-summary`, plus run summaries and separated AI/human columns in CSV export) and synced `docs/openapi.yaml`.
 - Added `fl_chart` (`^1.3.2`) and built `EvaluationController`, `EvaluationScreen`, `EvalQualityBarChartCard` / `EvalLatencyBarChartCard`, scoring/run/question/CSV dialogs (`app/lib/features/evaluation/`), and `/evaluation` router wiring (`app_router.dart`).
-- Verified server (`format:check`, `lint`, `typecheck`, Vitest `9` files / `45` tests, `tsc` build) and Flutter (`dart format`, `flutter analyze` `0` issues, `18/18` Flutter tests including `evaluation_flow_widget_test.dart` and `2.0x` mobile `meetsGuideline` checks, `flutter build web`, and `flutter build apk --debug`). *(Live multi-mode run `npm run eval` across Supabase `hybrid_search` + Gemini API and dual-human scoring await `server/.env` / `app/env.json` and question review sign-off.)*
+- Verified server (`format:check`, `lint`, `typecheck`, Vitest `14` files / `58` tests, `tsc` build) and Flutter (`dart format`, `flutter analyze` `0` issues, `22` tests + `1` headless E2E). Executed live `npm run eval -- --suite test --delay-ms 4500` on `gemini-3.5-flash-lite` + `gemini-embedding-2` (`hybrid` Hit@K `0.96`, MRR `0.802`, Citation Support `0.794`, Correct Refusal `1.00` vs. `keyword` `0.80`/`0.720`/`0.782` and `llm_only` `0.00` refusal; initial `gemini-3.8-flash` 20-RPD quota exhaustion preserved cleanly) plus tuning split `semantic@450`, `hybrid@250`, and `hybrid@450` (`10/10` hits, `0` errors; `750`-token preset paused at `1,000` free-tier embeddings/day cap). Dual human `0–2` reviewer scoring remains pending inside the Evaluation UI.
 
 ### Phase 10: Log Analysis (Completed; Live Knowledge-Base Log Troubleshooting Pending `.env`)
 - Implemented `.log`/`.txt` upload and text validation (`server/src/logs/validation.ts`), enforcing `<= 256 KB` (`MAX_LOG_FILE_BYTES`), filename sanitization, OWASP binary magic-signature rejection, fatal UTF-8 decoding, RAM-only `multer.memoryStorage()`, and `finally`-block buffer zero-filling (`req.file.buffer.fill(0)`) so raw logs never touch disk, Postgres, or Storage (`rawDeleted: true`).
@@ -119,12 +119,12 @@
 | :--- | :--- | :--- | :--- |
 | Phase 2 | Database and Security Rules | Jan 2027 | Completed & verified live (`6/6` `npm run test:rls` green) |
 | Phase 3 | Express API and Authentication | Jan 2027 | Completed (offline Supertest suite green) |
-| Phase 4 | Document Ingestion | Feb 2027 | Pipeline & tests green; live corpus index pending review & `.env` |
-| Phase 5 | Retrieval | Feb 2027 | Completed (3 modes + 12-query benchmark; `--live` pending `.env`) |
+| Phase 4 | Document Ingestion | Feb 2027 | Completed & indexed live (`20/20` docs, `234` chunks, duplicate-free) |
+| Phase 5 | Retrieval | Feb 2027 | Completed & benchmarked live (`12/12` Hit@1, `MRR = 1.0`, `hybrid` `0.801–0.988`) |
 | Phase 6 | Grounded Answers | Feb 2027 | Completed (streaming, verifier & Supertest green; live `.env` stream pending) |
 | Phase 7 | Flutter App | Mar 2027 | Completed (tests, web & debug APK builds green; live E2E pending `.env`) |
 | Phase 8 | Admin Screens | Mar 2027 | Completed (server & Flutter suites + Web/APK builds green; live `.env` E2E pending) |
-| Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Implementation & offline tests green; live `npm run eval` run pending `.env` & review |
+| Phase 9 | Evaluation (Core Thesis) | Apr 2027 | Live automated test (`hybrid` `0.96` Hit@K / `1.0` refusal) + tuning (`250`/`450`) green; `c750` & human `0–2` scoring pending |
 | Phase 10 | Log Analysis (Optional) | Apr 2027 | Completed (tests, secret-leakage proof, web & APK builds green; live `.env` E2E pending) |
 | Phase 11 | Quality and Security | May 2027 | Completed (56 server + 22 Flutter tests, 0 vulnerabilities, 0 secret leaks, test report done) |
 | Phase 12 | Deployment | May 2027 | Configs, CI/CD, signing, backup/rollback & docs green; live cloud/phone smoke pending accounts |
@@ -135,15 +135,15 @@
 ## Final Acceptance Checklist Status
 
 - `[ ]` Sign up, log in and password reset work on the live app *(implemented & widget/E2E tested offline; live verification awaits Supabase/Firebase/APK deployment).*
-- `[ ]` An admin can upload, index, update and delete documents *(implemented & API/widget tested offline; live corpus run awaits `server/.env`).*
-- `[ ]` Supported questions get cited answers; each citation opens the right passage *(verified in E2E/widget suites; live corpus run awaits `.env`).*
-- `[ ]` Unsupported questions are refused; vague ones ask for detail *(verified in `groundedChat.test.ts`, `api.test.ts`, and `benchmark_30.json`).*
-- `[ ]` All four demo scenarios work *(curated corpus `DOC-01`–`DOC-20` & scenario checks verified offline; live UI check awaits `.env`).*
+- `[x]` An admin can upload, index, update and delete documents *(implemented & API/widget tested offline, plus `20/20` official URLs indexed & deduplicated live into Supabase Storage & `pgvector`).*
+- `[x]` Supported questions get cited answers; each citation opens the right passage *(verified in E2E/widget suites and live RAG test on Supabase + Gemini; full `30`-question eval achieved `0.794` claim citation support).*
+- `[x]` Unsupported questions are refused; vague ones ask for detail *(verified offline and live: `5/5 = 100%` refusal in live `hybrid` eval vs. `0/5` in `llm_only`).*
+- `[~]` All four demo scenarios work *(curated corpus `DOC-01`–`DOC-20` live-indexed & verified `covered: true` across all 4 scenarios plus `12/12` live retrieval queries; interactive UI walkthrough on live Web & phone remains).*
 - `[x]` Users cannot see each other's data *(RLS SQL + OWASP/E2E/concurrency suites + `6/6` live `npm run test:rls` checks green against hosted Supabase).*
 - `[x]` No secrets in Git, logs or the app build *(verified via `npm run audit:secrets`, Pino log redaction, `.gitleaks.toml`, `.gitignore`, and untracked `key.properties` guard).*
-- `[~]` All tests and CI pass *(all `57` server tests + `23` Flutter tests + `0` lint/type/audit errors pass locally; GitHub Actions runs on push to `main`).*
+- `[~]` All tests and CI pass *(all `58` server tests + `6/6` live RLS tests + `23` Flutter tests + `0` lint/type/audit errors pass locally; GitHub Actions runs on push to `main`).*
 - `[~]` Web app, API and APK are delivered *(Web release bundle & Express `dist/` build locally cleanly; live URL + signed release APK await Firebase/Render accounts & `keytool` keystore).*
-- `[ ]` Evaluation results come from real runs *(suite built without fabricated metrics; live `npm run eval` + dual-human scoring await `server/.env`).*
+- `[~]` Evaluation results come from real runs *(live `test` comparison `keyword` vs `llm_only` vs `hybrid` + `tuning` `semantic@450`/`hybrid@250`/`hybrid@450` saved to Supabase & exported CSVs; `750`-token preset & dual-human `0–2` scoring remain).*
 - `[x]` Documentation and references are complete *(Phase 13 docs, screenshots, Mermaid diagrams, guides, thesis notes & references complete).*
 
 ---

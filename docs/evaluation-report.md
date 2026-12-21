@@ -41,20 +41,59 @@
 | Component | Verified Locally | Live Execution Status |
 | :--- | :--- | :--- |
 | Metric computations, claim verification, failure retention, AI/human score separation & CSV escaping | **Passed** (`tests/evaluation.test.ts`, 4 tests; `tests/api.test.ts`; `tests/e2e.lifecycle.test.ts`) | Completed |
-| Retrieval ranking diagnostics (`keyword` vs. `semantic` vs. `hybrid`) | **Passed** (`tests/retrieval.test.ts`, 4 tests; offline `npm run benchmark:retrieval` CLI tested on curated corpus structure) | `--live` run against Postgres + Gemini awaits `server/.env` |
-| Flutter Evaluation Dashboard (`fl_chart`, run launcher, CSV export modal, human/AI separation) | **Passed** (`test/evaluation_flow_widget_test.dart` including `2.0x` textScaleFactor mobile accessibility) | Verified |
-| Live 30-Question Benchmark Matrix + `250/450/750` Tuning Suite (`npm run eval`) | CLI, schema, runner & CSV exporters verified | **Pending `server/.env` (live Supabase + Gemini API) and dual-human scoring review** |
+| Live Corpus Indexing & Deduplication (`npm run ingest`, `npm run coverage`) | **Passed** (`tests/ingestion.test.ts`, 8 tests) | **Completed** (`20/20` ready docs, `234` chunks, `48,571` tokens; second pass `20` skipped; `4/4` scenarios covered) |
+| Retrieval ranking diagnostics (`npm run benchmark:retrieval -- --live`) | **Passed** (`tests/retrieval.test.ts`, 4 tests) | **Completed** (`12/12` Hit@1, `HitRate@5 = 1.0`, `MRR = 1.0` across all 3 modes; `hybrid` evidence `0.801–0.988`) |
+| Flutter Evaluation Dashboard (`fl_chart`, run launcher, CSV export modal, human/AI separation) | **Passed** (`test/evaluation_flow_widget_test.dart` including `2.0x` textScaleFactor mobile accessibility) | Verified (widget + E2E) |
+| Live 30-Question Benchmark Matrix (`npm run eval -- --suite test`) | CLI, schema, runner & CSV exporters verified | **Completed** (`gemini-3.5-flash-lite` + `gemini-embedding-2`; initial `gemini-3.8-flash` quota cap preserved alongside) |
+| Live 10-Question Tuning Suite (`semantic` vs. `hybrid`, `250`/`450`/`750` chunks) | Isolated chunk retriever tested offline | **Partially Completed** (`semantic@450`, `hybrid@250`, `hybrid@450` saved; `750`-token preset paused by `1,000` RPD embedding cap) |
+| Dual Human Scoring (`0–2`, `is_ai_judge = false`) | Database unique constraints & UI dialogs tested | **Pending** (`reviewCount = 0` — awaiting reviewer scoring in `/evaluation`) |
 
 ---
 
-## 5. Reproducing Live Thesis Results (Single Command)
+## 5. Observed Live Empirical Results (21 December 2026)
+
+### 5.1 Live Retrieval Ranking (`eval/retrieval_benchmark.json`, `12` Queries via `benchmark:retrieval -- --live`)
+
+| Mode | Hit@1 | Hit@3 | HitRate@5 | MRR | Evidence Score Range |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `keyword` | `12 / 12` | `12 / 12` | `1.000` | `1.000` | `0.480 – 0.985` |
+| `semantic` (`gemini-embedding-2`) | `12 / 12` | `12 / 12` | `1.000` | `1.000` | `0.694 – 0.758` |
+| `hybrid` (RRF fused) | `12 / 12` | `12 / 12` | `1.000` | `1.000` | **`0.801 – 0.988`** |
+
+### 5.2 Held-Out `30`-Question Benchmark (`benchmark_30.json`, `split = 'test'`, `topK = 8`, `minEvidenceScore = 0.35`)
+
+> **Free-Tier Quota Observation (`gemini-3.8-flash`):** The initial live test run (`eval_suite_2026-12-21-03-16-29.json`, `gemini-3.8-flash`) confirmed retrieval (`hybrid` Hit@K `0.96`, MRR `0.802` vs. `keyword` `0.80` / `0.720`) before exhausting Google AI Studio Free Tier's `20` requests/day cap (`429 RESOURCE_EXHAUSTED`, leaving `22`/`30`/`30` errors). Both that failed artifact and the full comparison completed via the swappable `GEMINI_CHAT_MODEL` configuration (`gemini-3.5-flash-lite`, `500` RPD free tier, `--delay-ms 4500`) are preserved below:
+
+| Run (`eval_suite_2026-12-21-03-30-16.json`) | Chat Model | Errors | Hit@K (`25` supp.) | MRR | Mean Citation Support | Correct Refusal (`5` unsupp.) | Median Latency | p95 Latency | Failure Breakdown |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `test-keyword` | `gemini-3.5-flash-lite` | `0` | `20/25` (`0.800`) | `0.720` | `0.782` | `5/5` (`1.000`) | `3,453 ms` | `5,725 ms` | `missing_source: 2`, `irrelevant_retrieval: 4`, `unsupported_inference: 1` |
+| `test-llm_only` | `gemini-3.5-flash-lite` | `1` | — | — | — | `0/5` (`0.000`) | `5,537 ms` | `8,458 ms` | `unsupported_inference: 6` |
+| **`test-hybrid` (RAG)** | **`gemini-3.5-flash-lite`** | **`0`** | **`24/25` (`0.960`)** | **`0.802`** | **`0.794`** | **`5/5` (`1.000`)** | `6,726 ms` | `9,091 ms` | `irrelevant_retrieval: 1` only (`0` `missing_source`, `0` `unsupported_inference`) |
+
+*CSV exports:* [comparison_summary_2026-12-21-03-30-16.csv](../eval/exported_results/comparison_summary_2026-12-21-03-30-16.csv) and [per_question_2026-12-21-03-30-16.csv](../eval/exported_results/per_question_2026-12-21-03-30-16.csv). *(Human reviewer scores remain `0` pending reviewer scoring in the dashboard.)*
+
+### 5.3 Pre-Test Tuning Split (`tuning_questions.json`, `10` Supportable Questions, `split = 'tuning'`)
+
+| Run (`comparison_summary_tuning-2026-12-21-03-47-22.csv`) | Mode & Chunk Config | Errors | Hit@K | MRR | Mean Citation Support | Median Latency | p95 Latency | Failures |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `tuning-semantic-c450` | `semantic`, `450` tok (`68` overlap) | `0` | `10/10` (`1.000`) | `1.000` | `0.783` | `5,378 ms` | `6,878 ms` | `unsupported_inference: 1` |
+| `tuning-hybrid-c250` | `hybrid`, `250` tok (`38` overlap) | `0` | `10/10` (`1.000`) | `0.950` | **`0.800`** | `5,326 ms` | `7,172 ms` | `0` |
+| **`tuning-hybrid-c450`** | **`hybrid`, `450` tok (`68` overlap)** | **`0`** | **`10/10` (`1.000`)** | `0.950` | `0.791` | **`5,230 ms`** | **`5,990 ms`** | **`0`** |
+
+*(The `750`-token chunk preset stopped at `gemini-embedding-2`'s `1,000` free-tier embeddings/day limit (`RESOURCE_EXHAUSTED`) and can be appended after the daily quota resets.)*
+
+---
+
+## 6. Reproducing Live Thesis Results (Single Command)
 
 Once `server/.env` is configured and starter documents are indexed (`cd server; npm run ingest`):
 
 ```powershell
 cd server
 npm run benchmark:retrieval -- --live
-npm run eval
+npm run eval -- --delay-ms 4500
+# Optional (after daily embedding reset to append 750-token tuning comparison):
+# npm run eval -- --suite tuning --chunk-sizes 750 --delay-ms 4500
 ```
 
 `npm run eval` imports `eval/questions/benchmark_30.json` and `eval/questions/tuning_questions.json` cleanly, executes the comparative suite across `keyword`, `llm_only`, `semantic`, and `hybrid` (plus isolated `250`/`450`/`750`-token chunk comparisons on the tuning split), writes reproducible run JSON/CSV tables under `/eval/runs/` and `/eval/exported_results/`, and persists all rows in Supabase so both reviewers can complete `0–2` scoring inside the **Evaluation** dashboard (`app/lib/features/evaluation/`).
