@@ -45,7 +45,7 @@ This guide covers end-to-end free-tier deployment across **Supabase**, **Render*
 ### 2.2 Render (Express 5 API via `render.yaml`)
 The root [render.yaml](../render.yaml) blueprint configures `infraassist-api`:
 - Root directory: `server`
-- Build & start: `npm ci && npm run build` -> `npm start` (`0.0.0.0:$PORT`, graceful `SIGTERM` shutdown, `trust proxy = 1` when `NODE_ENV=production`)
+- Build & start: `npm ci --include=dev && npm run build` -> `npm start` (`0.0.0.0:$PORT`, graceful `SIGTERM` shutdown, `trust proxy = 1` when `NODE_ENV=production`)
 - Health check: `/api/v1/health`
 - `autoDeploy: false` so pushes to `main` deploy **only after** GitHub Actions tests/audits succeed (via `RENDER_DEPLOY_HOOK_URL`).
 
