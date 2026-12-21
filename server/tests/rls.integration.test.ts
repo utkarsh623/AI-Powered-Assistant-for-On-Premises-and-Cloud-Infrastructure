@@ -433,48 +433,99 @@ describe('Live Supabase RLS and Hybrid Search Isolation', () => {
       .single();
     expect(runCreateErr).toBeNull();
 
+    const { data: questionRow, error: qCreateErr } = await adminUser.client
+      .from('eval_questions')
+      .insert({
+        category: 'troubleshooting',
+        product: 'Windows Server',
+        version: '2022',
+        symptom: 'RLS synthetic symptom',
+        question_text: `RLS synthetic question ${runSuffix}`,
+        expected_checks: 'Check DNS forwarding',
+        split: 'tuning',
+        created_by: adminUser.id,
+      })
+      .select('id')
+      .single();
+    expect(qCreateErr).toBeNull();
+
+    const { data: resultRow, error: resCreateErr } = await adminUser.client
+      .from('eval_results')
+      .insert({
+        run_id: runRow!.id,
+        question_id: questionRow!.id,
+        answer: 'Synthetic RLS eval answer [S1]',
+        status: 'answered',
+        latency_ms: 120,
+      })
+      .select('id')
+      .single();
+    expect(resCreateErr).toBeNull();
+
+    const { data: scoreRow, error: scoreCreateErr } = await adminUser.client
+      .from('eval_scores')
+      .insert({
+        result_id: resultRow!.id,
+        reviewer_id: adminUser.id,
+        correctness: 2,
+        clarity: 2,
+        is_ai_judge: false,
+      })
+      .select('id')
+      .single();
+    expect(scoreCreateErr).toBeNull();
+
     const { data: jobRow, error: jobErr } = await adminUser.client
       .from('ingestion_jobs')
       .insert({
         document_id: docReadyId,
         status: 'completed',
-        stage: 'indexed',
+        stage: 'completed',
         started_by: adminUser.id,
       })
       .select('id')
       .single();
     expect(jobErr).toBeNull();
 
-    const { data: userJobs } = await userA.client
-      .from('ingestion_jobs')
-      .select('id')
-      .eq('id', jobRow!.id);
-    expect(userJobs ?? []).toHaveLength(0);
+    try {
+      const { data: userJobs } = await userA.client
+        .from('ingestion_jobs')
+        .select('id')
+        .eq('id', jobRow!.id);
+      expect(userJobs ?? []).toHaveLength(0);
 
-    const { data: userRuns } = await userA.client
-      .from('eval_runs')
-      .select('id')
-      .eq('id', runRow!.id);
-    expect(userRuns ?? []).toHaveLength(0);
+      const { data: userRuns } = await userA.client
+        .from('eval_runs')
+        .select('id')
+        .eq('id', runRow!.id);
+      expect(userRuns ?? []).toHaveLength(0);
 
-    const { data: userResults } = await userA.client
-      .from('eval_results')
-      .select('id')
-      .eq('run_id', runRow!.id);
-    expect(userResults ?? []).toHaveLength(0);
+      const { data: userResults } = await userA.client
+        .from('eval_results')
+        .select('id')
+        .eq('run_id', runRow!.id);
+      expect(userResults ?? []).toHaveLength(0);
 
-    const { error: userWriteScoreErr } = await userA.client.from('eval_scores').insert({
-      result_id: runRow!.id,
-      reviewer_id: userA.id,
-      correctness: 2,
-      clarity: 2,
-      is_ai_judge: false,
-    });
-    expect(userWriteScoreErr).not.toBeNull();
+      const { data: userScores } = await userA.client
+        .from('eval_scores')
+        .select('id')
+        .eq('id', scoreRow!.id);
+      expect(userScores ?? []).toHaveLength(0);
 
-    const { error: anonRunsErr } = await anonClient.from('eval_runs').select('id');
-    expect(anonRunsErr).not.toBeNull();
+      const { error: userWriteScoreErr } = await userA.client.from('eval_scores').insert({
+        result_id: resultRow!.id,
+        reviewer_id: userA.id,
+        correctness: 2,
+        clarity: 2,
+        is_ai_judge: false,
+      });
+      expect(userWriteScoreErr).not.toBeNull();
 
-    await adminServiceClient.from('eval_runs').delete().eq('id', runRow!.id);
+      const { error: anonRunsErr } = await anonClient.from('eval_runs').select('id');
+      expect(anonRunsErr).not.toBeNull();
+    } finally {
+      await adminServiceClient.from('eval_runs').delete().eq('id', runRow!.id);
+      await adminServiceClient.from('eval_questions').delete().eq('id', questionRow!.id);
+    }
   });
 });
