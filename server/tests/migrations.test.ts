@@ -73,6 +73,8 @@ describe('Supabase SQL migrations audit', () => {
     expect(normalizedSql).not.toMatch(
       /create\s+(or\s+replace\s+)?function\s+public\.[\s\S]*?security\s+definer/
     );
+    // Avoid quoted comma-separated search_path literals (PostgreSQL treats them as one schema name)
+    expect(normalizedSql).not.toMatch(/set\s+search_path\s*=\s*'[^']*,[^']*'/);
     // Private storage bucket and policies
     expect(normalizedSql).toContain("'knowledge-docs'");
     expect(normalizedSql).toContain('on storage.objects');

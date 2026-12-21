@@ -34,7 +34,7 @@ returns table (
 language sql
 stable
 security invoker
-set search_path = 'extensions, public'
+set search_path = ''
 as $$
   with normalized_params as (
     select
@@ -79,14 +79,14 @@ as $$
   semantic as (
     select
       ec.chunk_id,
-      (1.0 - (ec.embedding <=> query_embedding))::double precision as score,
-      row_number() over (order by ec.embedding <=> query_embedding asc)::integer as rank
+      (1.0 - (ec.embedding operator(extensions.<=>) query_embedding))::double precision as score,
+      row_number() over (order by ec.embedding operator(extensions.<=>) query_embedding asc)::integer as rank
     from eligible_chunks ec
     cross join normalized_params p
     where query_embedding is not null
       and semantic_weight > 0.0
       and ec.embedding is not null
-    order by ec.embedding <=> query_embedding asc
+    order by ec.embedding operator(extensions.<=>) query_embedding asc
     limit (select leg_limit from normalized_params)
   ),
   fts_query as (
