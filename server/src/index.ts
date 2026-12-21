@@ -6,8 +6,17 @@ const env = loadEnv();
 const logger = createLogger();
 const app = createApp({ env, logger });
 
-const server = app.listen(env.PORT, '0.0.0.0', () => {
+const server = app.listen(env.PORT, '0.0.0.0', (err?: Error) => {
+  if (err) {
+    logger.error({ err, port: env.PORT }, 'Failed to bind HTTP server');
+    process.exit(1);
+  }
   logger.info({ port: env.PORT, nodeEnv: env.NODE_ENV }, 'InfraAssist API listening');
+});
+
+server.on('error', (err) => {
+  logger.error({ err, port: env.PORT }, 'HTTP server error');
+  process.exit(1);
 });
 
 let shuttingDown = false;
