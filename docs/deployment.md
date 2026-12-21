@@ -32,7 +32,7 @@ This guide covers end-to-end free-tier deployment across **Supabase**, **Render*
    - **Redirect URLs:**
      - `https://<your-firebase-project-id>.web.app/auth/update-password`
      - `io.infraassist.app://reset-password`
-     - `http://localhost:8080/auth/update-password` *(optional local dev)*
+     - `http://localhost:3000/auth/update-password` *(optional local dev)*
 4. Sign up your admin account via the app or Auth dashboard, then promote it using `supabase/seed.sql` in SQL Editor.
 5. Verify live RLS isolation and populate corpus + held-out eval baseline:
    ```powershell

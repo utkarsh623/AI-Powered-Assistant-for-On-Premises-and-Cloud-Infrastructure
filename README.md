@@ -127,7 +127,7 @@ cd ..
 *(If your hosted Postgres project restricts automated DDL on `storage.objects` policies, copy lines 431–482 from [supabase/migrations/20261213151344_rls_grants_and_storage.sql](supabase/migrations/20261213151344_rls_grants_and_storage.sql) into the Supabase SQL Editor and run once.)*
 
 Configure **Supabase Dashboard -> Authentication -> URL Configuration**:
-- Add Web password reset redirect: `http://localhost:8080/auth/update-password` (and production `https://<firebase-site>.web.app/auth/update-password`)
+- Add Web password reset redirect: `http://localhost:3000/auth/update-password` (and production `https://<firebase-site>.web.app/auth/update-password`)
 - Add Android deep link redirect: `io.infraassist.app://reset-password`
 
 Sign up your administrator email in the app or Supabase Auth Dashboard, then run [supabase/seed.sql](supabase/seed.sql) in the SQL Editor to promote that user to `role = 'admin'`.
