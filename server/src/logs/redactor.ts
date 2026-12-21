@@ -27,8 +27,8 @@ const KNOWN_SAFE_HOST_LITERALS = new Set([
 const PRIVATE_KEY_BLOCK_RE =
   /-----BEGIN [A-Z0-9 ]*PRIVATE KEY-----[\s\S]*?-----END [A-Z0-9 ]*PRIVATE KEY-----/g;
 
-// Provider keys & tokens (aligned with Gitleaks ruleset)
-const GEMINI_KEY_RE = /\bAIza[0-9A-Za-z_-]{30,}\b/g;
+// Provider keys & tokens (aligned with Gitleaks ruleset + Gemini AQ. authorization keys)
+const GEMINI_KEY_RE = /\b(?:AIza[0-9A-Za-z_-]{30,}|AQ\.[0-9A-Za-z_-]{25,})\b/g;
 const AWS_ACCESS_KEY_RE = /\b(?:AKIA|ASIA)[0-9A-Z]{16}\b/g;
 const GITHUB_TOKEN_RE = /\b(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})\b/g;
 const SUPABASE_KEY_RE = /\b(?:sb_secret_|sb_publishable_|sbp_)[A-Za-z0-9_-]{10,}\b/g;

@@ -92,6 +92,7 @@ const SEEDED_SECRETS = [
   'SuperSecretBindPass99!',
   'DbPass!2026',
   'AIzaSyDummySyntheticKeyValue1234567890abcd',
+  'AQ.Ab8DummySyntheticGeminiKey1234567890abcdef',
   'AKIAIOSFODNN7EXAMPLE',
   'ghp_SyntheticGitHubTokenValue1234567890ab',
   'sb_secret_SyntheticSupabaseKey999',
@@ -115,6 +116,7 @@ const SYNTHETIC_LOG_PAYLOAD = [
   '12/13/2026 10:14:07 AM DEBUG System.Net.Sockets.SocketException from IPv6 2001:db8:85a3::8a2e:370:7334 target \\\\WIN-FILESVR-09\\logs',
   '2026-12-13T10:14:08Z WARN Operator email alice.admin@corp-infra-test.com password=DbPass!2026 api_key=AIzaSyDummySyntheticKeyValue1234567890abcd aws=AKIAIOSFODNN7EXAMPLE',
   '2026-12-13T10:14:09Z INFO Secondary gh=ghp_SyntheticGitHubTokenValue1234567890ab supa=sb_secret_SyntheticSupabaseKey999 SharedAccessKey=SyntheticSasKeyValueBase64==',
+  '2026-12-13T10:14:09Z WARN Diagnostic trace leaked alt_gemini=AQ.Ab8DummySyntheticGeminiKey1234567890abcdef',
   '2026-12-13T10:14:10Z ERROR Citrix VDA registration EventID=1022 ListOfDDCs check failed with 0xA8B',
 ].join('\n');
 
