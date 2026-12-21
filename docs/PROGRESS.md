@@ -23,14 +23,14 @@
 - Configured GitHub Actions CI (`secret-scan` via pinned Gitleaks `v8.30.1`, `server-ci`, `app-ci`).
 - Verified locally: server (`format:check`, `lint`, `typecheck`, `5/5` Vitest tests, `tsc` build) and app (`dart format`, `flutter analyze`, `3/3` Flutter tests, `flutter build web --no-pub`). *(Local `gitleaks` scan and remote GitHub Actions execution pending GitHub push.)*
 
-### Phase 2: Database and Security Rules (Migrations & Audits Complete; Live Supabase RLS Run Pending Project Credentials)
+### Phase 2: Database and Security Rules (Completed & Verified Live)
 - Initialized Supabase config (`supabase/config.jsonc`) and generated three timestamped SQL migrations under `supabase/migrations/`:
   - `extensions_and_core_tables.sql`: `vector(768)`, `pg_trgm`, `private` schema, all 12 tables, FK/HNSW cosine/GIN FTS/trigram indexes, `handle_new_user()` and `prevent_role_self_promotion()` triggers.
   - `rls_grants_and_storage.sql`: RLS enabled on all 12 tables, `private.is_admin()` helper, least-privilege explicit `GRANT`s (including column-level `GRANT UPDATE (name)` on `profiles`), private bucket `knowledge-docs`, and admin-only `storage.objects` policies.
   - `hybrid_search.sql`: `SECURITY INVOKER` Reciprocal Rank Fusion function combining semantic, full-text, and exact-code matches filtered by `product` and `version`.
 - Updated `supabase/seed.sql` to promote the first admin account safely without storing passwords in Git.
 - Added offline SQL migration security audit (`server/tests/migrations.test.ts`) and live RLS isolation test suite (`server/tests/rls.integration.test.ts`, invoked via `npm run test:rls`).
-- Live `supabase db push` and `npm run test:rls` remain pending until `server/.env` is configured with a Supabase project.
+- Pushed all three migrations to hosted Supabase (`gpxvvpdzplauknvnugbt`) via `supabase --workdir . db push --remote --yes` after fixing `hybrid_search` `set search_path = ''` + `operator(extensions.<=>)`, and passed all `6/6` live `npm run test:rls` verification tests.
 
 ### Phase 3: Express API and Authentication (Completed)
 - Separated Express app factory (`server/src/app.ts`) from HTTP entrypoint (`server/src/index.ts`) with graceful `SIGTERM`/`SIGINT` shutdown.
@@ -117,7 +117,7 @@
 
 | Phase | Name | Target Window | Status |
 | :--- | :--- | :--- | :--- |
-| Phase 2 | Database and Security Rules | Jan 2027 | SQL/audits done; live `npm run test:rls` pending `server/.env` |
+| Phase 2 | Database and Security Rules | Jan 2027 | Completed & verified live (`6/6` `npm run test:rls` green) |
 | Phase 3 | Express API and Authentication | Jan 2027 | Completed (offline Supertest suite green) |
 | Phase 4 | Document Ingestion | Feb 2027 | Pipeline & tests green; live corpus index pending review & `.env` |
 | Phase 5 | Retrieval | Feb 2027 | Completed (3 modes + 12-query benchmark; `--live` pending `.env`) |
@@ -139,7 +139,7 @@
 - `[ ]` Supported questions get cited answers; each citation opens the right passage *(verified in E2E/widget suites; live corpus run awaits `.env`).*
 - `[ ]` Unsupported questions are refused; vague ones ask for detail *(verified in `groundedChat.test.ts`, `api.test.ts`, and `benchmark_30.json`).*
 - `[ ]` All four demo scenarios work *(curated corpus `DOC-01`–`DOC-20` & scenario checks verified offline; live UI check awaits `.env`).*
-- `[ ]` Users cannot see each other's data *(RLS SQL + OWASP/E2E/concurrency suites green; live `npm run test:rls` awaits `server/.env`).*
+- `[x]` Users cannot see each other's data *(RLS SQL + OWASP/E2E/concurrency suites + `6/6` live `npm run test:rls` checks green against hosted Supabase).*
 - `[x]` No secrets in Git, logs or the app build *(verified via `npm run audit:secrets`, Pino log redaction, `.gitleaks.toml`, `.gitignore`, and untracked `key.properties` guard).*
 - `[~]` All tests and CI pass *(all `57` server tests + `23` Flutter tests + `0` lint/type/audit errors pass locally; GitHub Actions runs on push to `main`).*
 - `[~]` Web app, API and APK are delivered *(Web release bundle & Express `dist/` build locally cleanly; live URL + signed release APK await Firebase/Render accounts & `keytool` keystore).*
