@@ -134,7 +134,7 @@ jobs:
           }
           EOF
           flutter pub get
-          flutter build apk --release --no-pub --dart-define-from-file=env.prod.json
+          flutter build apk --release --dart-define-from-file=env.prod.json
           rm -f env.prod.json /tmp/upload-keystore.jks
 
       - name: Upload signed APK artifact

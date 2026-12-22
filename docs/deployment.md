@@ -95,7 +95,7 @@ Copy-Item app/android/key.properties.example app/android/key.properties
 # Edit app/android/key.properties with your local path and passwords (NEVER commit this file)
 
 cd app
-flutter build apk --release --no-pub --dart-define-from-file=env.prod.json
+flutter build apk --release --dart-define-from-file=env.prod.json
 ```
 Install on a real Android phone over USB (`adb install build/app/outputs/flutter-apk/app-release.apk` or direct APK file transfer) and verify login, streaming answers, source citations, and password reset deep link (`io.infraassist.app://reset-password`).
 
