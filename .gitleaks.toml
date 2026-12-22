@@ -20,7 +20,7 @@ regexes = [
   '''AIzaSyDummySyntheticKeyValue1234567890abcd''',
   '''AQ\.Ab8DummySyntheticGeminiKey1234567890abcdef''',
   '''AKIAIOSFODNN7EXAMPLE''',
-  '''ghp_SyntheticGitHubTokenValue1234567890ab''',
+  '''ghp_SyntheticGitHubTokenValue1234567890ab?''',
   '''ghp_ExtraLeakedToken123456789012''',
   '''ghp_SyntheticDemoToken1234567890abcd''',
   '''sb_secret_SyntheticSupabaseKey999''',
