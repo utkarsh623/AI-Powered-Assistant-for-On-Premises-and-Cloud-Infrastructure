@@ -721,4 +721,64 @@ describe('Phase 6 Grounded Answers', () => {
     expect(store.messages.at(-1)?.status).toBe('error');
     expect(String(store.messages.at(-1)?.content)).toContain('client disconnect');
   });
+
+  it('retries transient HTTP 503 UNAVAILABLE once before yielding deltas and maps persistent 503 clearly', async () => {
+    let calls = 0;
+    const flakySdk = {
+      models: {
+        async generateContentStream() {
+          calls += 1;
+          if (calls === 1) {
+            const err = new Error('UNAVAILABLE: high demand') as Error & { status?: number };
+            err.status = 503;
+            throw err;
+          }
+          async function* gen() {
+            yield { text: 'Recovered answer [S1]', candidates: [{ finishReason: 'STOP' }] };
+          }
+          return gen();
+        },
+      },
+    } as unknown as GoogleGenAI;
+
+    const flakyProvider = new GeminiAnswerProvider(testEnv, { client: flakySdk });
+    const events: LlmStreamEvent[] = [];
+    for await (const evt of flakyProvider.streamAnswer({
+      systemInstruction: 'SYS',
+      userPrompt: 'USER',
+    })) {
+      events.push(evt);
+    }
+    expect(calls).toBe(2);
+    expect(events[0]).toEqual({ type: 'delta', text: 'Recovered answer [S1]' });
+
+    const downSdk = {
+      models: {
+        async generateContentStream() {
+          const err = new Error(
+            'UNAVAILABLE: This model is currently experiencing high demand.'
+          ) as Error & {
+            status?: number;
+          };
+          err.status = 503;
+          throw err;
+        },
+      },
+    } as unknown as GoogleGenAI;
+    const downProvider = new GeminiAnswerProvider(testEnv, { client: downSdk });
+    let captured: unknown;
+    try {
+      for await (const _evt of downProvider.streamAnswer({
+        systemInstruction: 'SYS',
+        userPrompt: 'USER',
+      })) {
+        // exhaust
+      }
+    } catch (err) {
+      captured = err;
+    }
+    expect(captured).toBeInstanceOf(AnswerGenerationError);
+    expect((captured as AnswerGenerationError).kind).toBe('upstream_error');
+    expect((captured as AnswerGenerationError).message).toMatch(/high demand/i);
+  });
 });

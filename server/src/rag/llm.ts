@@ -231,52 +231,76 @@ export class GeminiAnswerProvider implements AnswerProvider {
     timeoutTimer.unref?.();
 
     let lastFinishReason = 'STOP';
+    let emittedDelta = false;
+    const maxAttempts = 2;
 
     try {
       const params = this.buildGenerateParams(req, combinedController.signal);
-      const stream = await this.client.models.generateContentStream(params);
+      for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        try {
+          const stream = await this.client.models.generateContentStream(params);
 
-      for await (const chunk of stream) {
-        if (combinedController.signal.aborted) {
-          throw classifyLlmError(new Error('Aborted'), {
+          for await (const chunk of stream) {
+            if (combinedController.signal.aborted) {
+              throw classifyLlmError(new Error('Aborted'), {
+                timedOut,
+                callerAborted: Boolean(req.signal?.aborted),
+              });
+            }
+
+            const blockReason = chunk.promptFeedback?.blockReason;
+            if (blockReason) {
+              throw new AnswerGenerationError(
+                'safety_blocked',
+                'The prompt was blocked by model safety filters.',
+                { retryable: false, detail: String(blockReason) }
+              );
+            }
+
+            const candidate = chunk.candidates?.[0];
+            if (candidate?.finishReason) {
+              lastFinishReason = String(candidate.finishReason);
+              if (isSafetyFinishReason(lastFinishReason)) {
+                throw new AnswerGenerationError(
+                  'safety_blocked',
+                  'Generation stopped due to model safety or policy filters.',
+                  { retryable: false, detail: lastFinishReason }
+                );
+              }
+            }
+
+            const text = chunk.text;
+            if (typeof text === 'string' && text.length > 0) {
+              emittedDelta = true;
+              yield { type: 'delta', text };
+            }
+          }
+
+          yield { type: 'done', finishReason: lastFinishReason };
+          return;
+        } catch (err) {
+          const classified = classifyLlmError(err, {
             timedOut,
             callerAborted: Boolean(req.signal?.aborted),
           });
-        }
-
-        const blockReason = chunk.promptFeedback?.blockReason;
-        if (blockReason) {
-          throw new AnswerGenerationError(
-            'safety_blocked',
-            'The prompt was blocked by model safety filters.',
-            { retryable: false, detail: String(blockReason) }
-          );
-        }
-
-        const candidate = chunk.candidates?.[0];
-        if (candidate?.finishReason) {
-          lastFinishReason = String(candidate.finishReason);
-          if (isSafetyFinishReason(lastFinishReason)) {
-            throw new AnswerGenerationError(
-              'safety_blocked',
-              'Generation stopped due to model safety or policy filters.',
-              { retryable: false, detail: lastFinishReason }
+          const isTransientUnavailable =
+            classified.kind === 'upstream_error' &&
+            /high demand|overloaded|service unavailable|\b503\b|unavailable/i.test(
+              `${classified.message} ${classified.detail ?? ''}`
             );
+          if (
+            attempt < maxAttempts &&
+            !emittedDelta &&
+            !timedOut &&
+            !req.signal?.aborted &&
+            isTransientUnavailable
+          ) {
+            await new Promise((resolve) => setTimeout(resolve, 1_200));
+            continue;
           }
-        }
-
-        const text = chunk.text;
-        if (typeof text === 'string' && text.length > 0) {
-          yield { type: 'delta', text };
+          throw classified;
         }
       }
-
-      yield { type: 'done', finishReason: lastFinishReason };
-    } catch (err) {
-      throw classifyLlmError(err, {
-        timedOut,
-        callerAborted: Boolean(req.signal?.aborted),
-      });
     } finally {
       clearTimeout(timeoutTimer);
       req.signal?.removeEventListener('abort', onCallerAbort);
