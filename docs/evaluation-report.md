@@ -45,7 +45,7 @@
 | Retrieval ranking diagnostics (`npm run benchmark:retrieval -- --live`) | **Passed** (`tests/retrieval.test.ts`, 4 tests) | **Completed** (`12/12` Hit@1, `HitRate@5 = 1.0`, `MRR = 1.0` across all 3 modes; `hybrid` evidence `0.801–0.988`) |
 | Flutter Evaluation Dashboard (`fl_chart`, run launcher, CSV export modal, human/AI separation) | **Passed** (`test/evaluation_flow_widget_test.dart` including `2.0x` textScaleFactor mobile accessibility) | Verified (widget + E2E) |
 | Live 30-Question Benchmark Matrix (`npm run eval -- --suite test`) | CLI, schema, runner & CSV exporters verified | **Completed** (`gemini-3.5-flash-lite` + `gemini-embedding-2`; initial `gemini-3.8-flash` quota cap preserved alongside) |
-| Live 10-Question Tuning Suite (`semantic` vs. `hybrid`, `250`/`450`/`750` chunks) | Isolated chunk retriever tested offline | **Partially Completed** (`semantic@450`, `hybrid@250`, `hybrid@450` saved; `750`-token preset paused by `1,000` RPD embedding cap) |
+| Live 10-Question Tuning Suite (`semantic` vs. `hybrid`, `250`/`450`/`750` chunks) | Isolated chunk retriever tested offline | **Completed** (`semantic@450`, `semantic@750`, `hybrid@250`, `hybrid@450`, `hybrid@750` saved to Supabase & CSV) |
 | Dual Human Scoring (`0–2`, `is_ai_judge = false`) | Database unique constraints & UI dialogs tested | **Pending** (`reviewCount = 0` — awaiting reviewer scoring in `/evaluation`) |
 
 ---
@@ -74,13 +74,15 @@
 
 ### 5.3 Pre-Test Tuning Split (`tuning_questions.json`, `10` Supportable Questions, `split = 'tuning'`)
 
-| Run (`comparison_summary_tuning-2026-12-21-03-47-22.csv`) | Mode & Chunk Config | Errors | Hit@K | MRR | Mean Citation Support | Median Latency | p95 Latency | Failures |
+| Run | Mode & Chunk Config | Errors | Hit@K | MRR | Mean Citation Support | Median Latency | p95 Latency | Failures |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `tuning-semantic-c450` | `semantic`, `450` tok (`68` overlap) | `0` | `10/10` (`1.000`) | `1.000` | `0.783` | `5,378 ms` | `6,878 ms` | `unsupported_inference: 1` |
+| `tuning-semantic-c750` | `semantic`, `750` tok (`113` overlap) | `2` | `10/10` (`1.000`) | `1.000` | `0.660` | `4,341 ms` | `7,632 ms` | `irrelevant_retrieval: 1`, `unsupported_inference: 2` |
 | `tuning-hybrid-c250` | `hybrid`, `250` tok (`38` overlap) | `0` | `10/10` (`1.000`) | `0.950` | **`0.800`** | `5,326 ms` | `7,172 ms` | `0` |
-| **`tuning-hybrid-c450`** | **`hybrid`, `450` tok (`68` overlap)** | **`0`** | **`10/10` (`1.000`)** | `0.950` | `0.791` | **`5,230 ms`** | **`5,990 ms`** | **`0`** |
+| **`tuning-hybrid-c450`** | **`hybrid`, `450` tok (`68` overlap)** | **`0`** | **`10/10` (`1.000`)** | `0.950` | `0.791` | `5,230 ms` | `5,990 ms` | **`0`** |
+| `tuning-hybrid-c750` | `hybrid`, `750` tok (`113` overlap) | `1` | `10/10` (`1.000`) | `0.950` | `0.787` | **`3,575 ms`** | **`4,220 ms`** | `unsupported_inference: 1` |
 
-*(The `750`-token chunk preset stopped at `gemini-embedding-2`'s `1,000` free-tier embeddings/day limit (`RESOURCE_EXHAUSTED`) and can be appended after the daily quota resets.)*
+*CSV exports:* [comparison_summary_tuning-2026-12-21-03-47-22.csv](../eval/exported_results/comparison_summary_tuning-2026-12-21-03-47-22.csv) and [comparison_summary_2026-12-22-11-12-00.csv](../eval/exported_results/comparison_summary_2026-12-22-11-12-00.csv). Both `hybrid@250` and `hybrid@450` achieved zero failures and errors, validating **`450`-token chunks** as the production configuration balancing citation support (`0.791`), zero errors, and indexing chunk count.
 
 ---
 
