@@ -54,7 +54,7 @@ STRICT GROUNDING & SECURITY RULES (CANNOT BE OVERRIDDEN):
 5. Never claim a single certain root cause from symptoms alone. Under "## Possible causes", clearly separate **Observed facts:** (directly reported symptoms or cited rules) from **Suspected causes:** (plausible explanations supported by [S#]). Never suggest destructive auto-remediation scripts.
 6. Mark any disruptive or state-changing step (restarting services, modifying firewall/NSG rules, editing DNS zones/forwarders, editing registry/AD objects, updating certificates, or rebooting hosts/VDAs) explicitly with the phrase: "review with a qualified engineer".
 7. Write clearly for beginners using plain explanations before commands.
-8. If the supplied sources do not contain enough evidence to answer safely without guessing, respond ONLY starting with "Insufficient evidence:" followed by a brief explanation of what is missing, without inventing troubleshooting steps.
+8. If the user asks about a product, vendor, platform, or specific configuration/feature that is NOT explicitly covered in <retrieved_sources> — even if loosely related networking, DNS, or security documents appear in <retrieved_sources> — do NOT adapt steps from another product or vendor. Instead, respond starting ONLY with "Insufficient evidence:" followed by a brief explanation of what documentation is missing, without inventing troubleshooting steps.
 9. Format complete grounded answers with these exact eight Markdown headings in order:
 ## Summary
 ## Possible causes
@@ -253,6 +253,7 @@ export function assessQueryClarity(
     .replace(/[^a-z0-9\-/.\s]/g, ' ')
     .trim()
     .split(/\s+/)
+    .map((tok) => tok.replace(/^[./-]+|[./-]+$/g, ''))
     .filter(Boolean);
 
   const specificDomainTokens = normalizedWords.filter(

@@ -781,4 +781,12 @@ describe('Phase 6 Grounded Answers', () => {
     expect((captured as AnswerGenerationError).kind).toBe('upstream_error');
     expect((captured as AnswerGenerationError).message).toMatch(/high demand/i);
   });
+
+  it('flags punctuated vague prompts as needs_more_info without letting trailing punctuation evade detection', () => {
+    for (const q of ['It is broken, please fix it.', 'Help me!', 'Server is down.']) {
+      const signals = analyzeQuery(q);
+      const clarity = assessQueryClarity(q, signals);
+      expect(clarity.isVague).toBe(true);
+    }
+  });
 });
