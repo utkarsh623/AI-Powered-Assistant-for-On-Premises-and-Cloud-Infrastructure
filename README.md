@@ -5,7 +5,9 @@
 > **Academic Context:** M.Tech. (Artificial Intelligence and Data Science) Thesis Project, IIT Patna  
 > **Candidate:** Upkar Chaudhary (`PA2503MTH416`)  
 > **Supervisor:** Prashant Singh (Senior Solution Architect, HCL Technologies)  
-> **Session:** 2026–2027
+> **Session:** 2026–2027  
+> **Live Web App:** `https://infraassist-5fa92.web.app`  
+> **Live API:** `https://infraassist-api.onrender.com` (`/api/v1/health`)
 
 InfraAssist helps IT administrators, cloud operators, application support engineers, and new technical users answer plain-language setup and troubleshooting questions across **Windows Server, Azure, Citrix, Networking, and Virtualization**. Every answer is grounded strictly in approved documentation indexed in PostgreSQL/`pgvector`, streams step-by-step checks with verified `[S#]` inline citations and clickable source cards, marks disruptive steps for engineer review, and refuses cleanly when retrieved evidence falls below threshold.
 

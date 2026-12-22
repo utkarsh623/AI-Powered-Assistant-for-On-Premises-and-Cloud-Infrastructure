@@ -2,6 +2,12 @@
 
 This guide covers end-to-end free-tier deployment across **Supabase**, **Render**, **Firebase Hosting**, and **Signed Android APK**, alongside backup, rollback, cold-start/pausing protections, and the live **Demo-Day Checklist**.
 
+### Live Production Endpoints (Deployed & Smoke-Verified 22 December 2026)
+- **Web App (Firebase Hosting `infraassist-5fa92`):** `https://infraassist-5fa92.web.app`
+- **API (Render `infraassist-api`):** `https://infraassist-api.onrender.com` (`GET /api/v1/health`)
+- **Database / Auth / Storage (Supabase `gpxvvpdzplauknvnugbt`):** `https://gpxvvpdzplauknvnugbt.supabase.co`
+- **Smoke verification:** `4/4` checks passed (`API /health` HTTP `200`, `Auth Guard` HTTP `401`, Firebase root & `/chat` SPA rewrite HTTP `200`, CORS `204` allowed / `403` untrusted) plus live browser check (`18/18` HTTP `200`, `0` console errors).
+
 ---
 
 ## 1. Free-Tier Warnings: Cold Starts, Project Pausing & Email Limits
