@@ -134,6 +134,24 @@ export function classifyLlmError(
     );
   }
 
+  if (
+    status === 503 ||
+    code === 'UNAVAILABLE' ||
+    msg.includes('high demand') ||
+    msg.includes('overloaded') ||
+    msg.includes('service unavailable')
+  ) {
+    return new AnswerGenerationError(
+      'upstream_error',
+      'The AI model is temporarily experiencing high demand. Please retry in a moment.',
+      {
+        retryable: true,
+        detail: typeof maybe.message === 'string' ? maybe.message : undefined,
+        cause: err,
+      }
+    );
+  }
+
   return new AnswerGenerationError(
     'upstream_error',
     'The AI generation service encountered an unexpected error.',
