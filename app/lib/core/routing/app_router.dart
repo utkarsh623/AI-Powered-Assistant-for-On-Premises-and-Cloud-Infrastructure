@@ -69,14 +69,23 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       // Authenticated user routing guards
       // Older signup emails also point at /auth/update-password. Only a
       // Supabase recovery event above can activate that form.
-      if (location == '/splash' || location == '/auth/update-password' || isPublicAuthRoute) {
+      if (location == '/splash' && state.uri.queryParameters['next'] != null) {
+        if (authState.profileLoading) return null;
+        final next = state.uri.queryParameters['next'];
+        return authState.isAdmin && (next == '/admin' || next == '/evaluation')
+            ? next
+            : '/chat';
+      }
+      if (location == '/splash' ||
+          location == '/auth/update-password' ||
+          isPublicAuthRoute) {
         return '/chat';
       }
 
       if ((location.startsWith('/admin') ||
               location.startsWith('/evaluation')) &&
           !authState.isAdmin) {
-        if (authState.profileLoading) return '/splash';
+        if (authState.profileLoading) return '/splash?next=$location';
         return '/chat';
       }
 

@@ -145,11 +145,15 @@ class ChatState {
 class ChatController extends Notifier<ChatState> {
   CancelToken? _cancelToken;
   int _localCounter = 0;
+  int _request = 0;
 
   @override
   ChatState build() {
+    ref.watch(authControllerProvider.select((s) => (s.userId, s.status)));
     ref.onDispose(() {
+      _request++;
       _cancelToken?.cancel('Provider disposed');
+      _cancelToken = null;
     });
     return const ChatState();
   }
@@ -178,6 +182,7 @@ class ChatController extends Notifier<ChatState> {
   }
 
   void startNewConversation() {
+    _request++;
     _cancelToken?.cancel('Started new conversation');
     _cancelToken = null;
     state = ChatState(
@@ -188,31 +193,27 @@ class ChatController extends Notifier<ChatState> {
   }
 
   Future<void> loadConversation(String conversationId) async {
+    final request = ++_request;
     _cancelToken?.cancel('Loaded another conversation');
     _cancelToken = null;
-    state = state.copyWith(
-      conversationId: conversationId,
-      isLoadingConversation: true,
-      isStreaming: false,
-      clearFailure: true,
-      isServerWakingUp: false,
-    );
+    state = const ChatState(isLoadingConversation: true);
 
     final apiClient = ref.read(apiClientProvider);
     try {
       final result = await apiClient.fetchConversationMessages(conversationId);
-      state = state.copyWith(
+      if (request != _request || !ref.mounted) return;
+      state = ChatState(
         conversationId: result.conversation.id,
         conversationTitle: result.conversation.title,
         productFilter: result.conversation.productFilter,
         versionFilter: result.conversation.versionFilter,
         messages: result.messages,
-        isLoadingConversation: false,
-        clearFailure: true,
       );
     } on ApiFailure catch (err) {
+      if (request != _request || !ref.mounted) return;
       state = state.copyWith(isLoadingConversation: false, activeFailure: err);
     } catch (_) {
+      if (request != _request || !ref.mounted) return;
       state = state.copyWith(
         isLoadingConversation: false,
         activeFailure: const ApiFailure(
@@ -225,9 +226,11 @@ class ChatController extends Notifier<ChatState> {
 
   Future<void> sendQuestion(String rawQuestion) async {
     final question = rawQuestion.trim();
-    if (question.isEmpty || state.isStreaming) {
+    if (question.isEmpty || state.isStreaming || state.isLoadingConversation) {
       return;
     }
+    final request = ++_request;
+    bool current() => request == _request && ref.mounted;
 
     _localCounter += 1;
     final userMsgId = 'local-user-$_localCounter';
@@ -273,23 +276,32 @@ class ChatController extends Notifier<ChatState> {
         mode: state.mode,
         cancelToken: cancelToken,
         onServerWakingUp: () {
-          if (state.isStreaming) {
+          if (current() && state.isStreaming) {
             state = state.copyWith(isServerWakingUp: true);
           }
         },
       );
 
+      var finished = false;
       await for (final evt in stream) {
+        if (!current()) return;
         _applySseEvent(evt, assistantMsgId);
+        if (evt.event == 'done' || evt.event == 'error') {
+          finished = true;
+          break;
+        }
       }
-
-      // Ensure streaming indicator clears if connection ended without explicit done frame.
-      _updateAssistantMessage(assistantMsgId, (msg) {
-        return msg.isStreaming ? msg.copyWith(isStreaming: false) : msg;
-      });
+      if (!current()) return;
+      if (!finished) {
+        throw const ApiFailure(
+          kind: ApiFailureKind.serverError,
+          message: 'The connection ended before the answer was complete. Please retry.',
+        );
+      }
       state = state.copyWith(isStreaming: false, isServerWakingUp: false);
       unawaited(ref.read(authControllerProvider.notifier).refreshProfile());
     } on ApiFailure catch (err) {
+      if (!current()) return;
       if (err.kind == ApiFailureKind.cancelled) {
         _updateAssistantMessage(assistantMsgId, (msg) {
           final text = msg.content.trim().isEmpty
@@ -319,6 +331,7 @@ class ChatController extends Notifier<ChatState> {
         activeFailure: err,
       );
     } catch (_) {
+      if (!current()) return;
       const fallback = ApiFailure(
         kind: ApiFailureKind.serverError,
         message: 'Unexpected error while streaming answer.',
@@ -344,7 +357,7 @@ class ChatController extends Notifier<ChatState> {
   }
 
   void _applySseEvent(SseEvent evt, String placeholderAssistantId) {
-    state = state.copyWith(isServerWakingUp: false);
+    if (state.isServerWakingUp) state = state.copyWith(isServerWakingUp: false);
     final data = evt.data;
 
     switch (evt.event) {
@@ -470,7 +483,15 @@ class ChatController extends Notifier<ChatState> {
   }
 
   void stopStreaming() {
+    if (!state.isStreaming) return;
+    _request++;
     _cancelToken?.cancel('Stopped by user');
+    _cancelToken = null;
+    _updateAssistantMessage('', (msg) => msg.copyWith(
+      isStreaming: false, status: 'stopped',
+      content: msg.content.isEmpty ? 'Generation stopped.' : msg.content,
+    ));
+    state = state.copyWith(isStreaming: false, isServerWakingUp: false);
   }
 
   Future<void> retryLastQuestion() async {
@@ -486,12 +507,14 @@ class ChatController extends Notifier<ChatState> {
     required int rating,
     String? comment,
   }) async {
+    final request = _request;
     final apiClient = ref.read(apiClientProvider);
     await apiClient.submitFeedback(
       messageId: messageId,
       rating: rating,
       comment: comment,
     );
+    if (request != _request || !ref.mounted) return;
     state = state.copyWith(
       messages: <ChatMessageItem>[
         for (final msg in state.messages)

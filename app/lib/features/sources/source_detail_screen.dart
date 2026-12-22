@@ -13,13 +13,18 @@ Future<void> launchExternalSourceUrl(
   String rawUrl,
 ) async {
   final uri = Uri.tryParse(rawUrl.trim());
-  if (uri == null || (uri.scheme != 'https' && uri.scheme != 'http')) {
+  if (uri == null || uri.host.isEmpty || (uri.scheme != 'https' && uri.scheme != 'http')) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Invalid or unsupported link scheme.')),
     );
     return;
   }
-  final launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  var launched = false;
+  try {
+    launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+  } catch (_) {
+    // The device may have no handler for external URLs.
+  }
   if (!launched && context.mounted) {
     ScaffoldMessenger.of(
       context,
@@ -27,10 +32,11 @@ Future<void> launchExternalSourceUrl(
   }
 }
 
-final chunkDetailProvider = FutureProvider.family<ChunkDetail, String>((
+final chunkDetailProvider = FutureProvider.autoDispose.family<ChunkDetail, String>((
   ref,
   chunkId,
 ) {
+  ref.watch(authControllerProvider.select((s) => s.userId));
   final apiClient = ref.watch(apiClientProvider);
   return apiClient.fetchChunkDetail(chunkId);
 });

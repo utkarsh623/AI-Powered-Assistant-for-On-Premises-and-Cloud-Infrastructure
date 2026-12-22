@@ -10,7 +10,13 @@ import 'package:infra_assist/core/network/api_client.dart';
 
 enum AuthStatus { loading, unauthenticated, authenticated, passwordRecovery }
 
-enum AuthEventKind { signedIn, signedOut, passwordRecovery, tokenRefreshed, linkFailed }
+enum AuthEventKind {
+  signedIn,
+  signedOut,
+  passwordRecovery,
+  tokenRefreshed,
+  linkFailed,
+}
 
 class AuthEventNotice {
   const AuthEventNotice({required this.kind, this.userId, this.email});
@@ -105,53 +111,58 @@ abstract class AuthRepository {
 // Use the configured site root so signup works with the default web allowlist.
 String buildConfirmationRedirectUrl({bool? overrideIsWeb, Uri? baseUri}) =>
     (overrideIsWeb ?? kIsWeb)
-        ? '${(baseUri ?? Uri.base).origin}/'
-        : 'io.infraassist.app://confirm-email';
+    ? '${(baseUri ?? Uri.base).origin}/'
+    : 'io.infraassist.app://confirm-email';
 
 String buildPasswordResetRedirectUrl({bool? overrideIsWeb, Uri? baseUri}) =>
     (overrideIsWeb ?? kIsWeb)
-        ? '${(baseUri ?? Uri.base).origin}/auth/update-password'
-        : 'io.infraassist.app://reset-password';
+    ? '${(baseUri ?? Uri.base).origin}/auth/update-password'
+    : 'io.infraassist.app://reset-password';
 
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client) {
-    _sub = _client.auth.onAuthStateChange.listen((data) {
-      final session = data.session;
-      final user = session?.user;
-      if (data.event == AuthChangeEvent.passwordRecovery && session != null) {
-        _controller.add(
-          AuthEventNotice(
-            kind: AuthEventKind.passwordRecovery,
-            userId: user?.id,
-            email: user?.email,
-          ),
-        );
-      } else if (data.event == AuthChangeEvent.signedOut || session == null) {
-        _controller.add(const AuthEventNotice(kind: AuthEventKind.signedOut));
-      } else if (data.event == AuthChangeEvent.tokenRefreshed) {
-        _controller.add(
-          AuthEventNotice(
-            kind: AuthEventKind.tokenRefreshed,
-            userId: user?.id,
-            email: user?.email,
-          ),
-        );
-      } else if (data.event == AuthChangeEvent.signedIn ||
-          data.event == AuthChangeEvent.initialSession) {
-        _controller.add(
-          AuthEventNotice(
-            kind: AuthEventKind.signedIn,
-            userId: user?.id,
-            email: user?.email,
-          ),
-        );
-      }
-    }, onError: (Object error) {
-      // Expired links and PKCE links opened on another device arrive here.
-      if (!_controller.isClosed && !hasCurrentSession) {
-        _controller.add(const AuthEventNotice(kind: AuthEventKind.linkFailed));
-      }
-    });
+    _sub = _client.auth.onAuthStateChange.listen(
+      (data) {
+        final session = data.session;
+        final user = session?.user;
+        if (data.event == AuthChangeEvent.passwordRecovery && session != null) {
+          _controller.add(
+            AuthEventNotice(
+              kind: AuthEventKind.passwordRecovery,
+              userId: user?.id,
+              email: user?.email,
+            ),
+          );
+        } else if (data.event == AuthChangeEvent.signedOut || session == null) {
+          _controller.add(const AuthEventNotice(kind: AuthEventKind.signedOut));
+        } else if (data.event == AuthChangeEvent.tokenRefreshed) {
+          _controller.add(
+            AuthEventNotice(
+              kind: AuthEventKind.tokenRefreshed,
+              userId: user?.id,
+              email: user?.email,
+            ),
+          );
+        } else if (data.event == AuthChangeEvent.signedIn ||
+            data.event == AuthChangeEvent.initialSession) {
+          _controller.add(
+            AuthEventNotice(
+              kind: AuthEventKind.signedIn,
+              userId: user?.id,
+              email: user?.email,
+            ),
+          );
+        }
+      },
+      onError: (Object error) {
+        // Expired links and PKCE links opened on another device arrive here.
+        if (!_controller.isClosed && !hasCurrentSession) {
+          _controller.add(
+            const AuthEventNotice(kind: AuthEventKind.linkFailed),
+          );
+        }
+      },
+    );
   }
 
   final SupabaseClient _client;
@@ -290,7 +301,8 @@ class AuthController extends Notifier<AuthSessionState> {
       case AuthEventKind.linkFailed:
         state = const AuthSessionState(
           status: AuthStatus.unauthenticated,
-          linkError: 'This link may have expired or opened on a different device. Try signing in, or request a new link and open it in the same browser or app.',
+          linkError:
+              'This link may have expired or opened on a different device. Try signing in, or request a new link and open it in the same browser or app.',
         );
       case AuthEventKind.passwordRecovery:
         _profileRequest++;
@@ -371,6 +383,12 @@ class AuthController extends Notifier<AuthSessionState> {
 
 final authControllerProvider =
     NotifierProvider<AuthController, AuthSessionState>(AuthController.new);
+
+bool isValidEmail(String email) =>
+    RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(email.trim());
+
+bool isUnconfirmedEmail(Object error) =>
+    error is AuthException && error.code == 'email_not_confirmed';
 
 String formatAuthError(Object err) {
   if (err is AuthException) {

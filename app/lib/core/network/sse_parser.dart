@@ -11,8 +11,15 @@ class SseEvent {
 /// Incremental Server-Sent Events parser safe across arbitrary UTF-8 chunk boundaries.
 class SseStreamParser {
   final StringBuffer _buffer = StringBuffer();
+  bool _previousEndedWithCr = false;
 
   Iterable<SseEvent> addChunk(String textChunk) sync* {
+    if (textChunk.isEmpty) return;
+    // A CRLF split across two network packets is a single line ending.
+    if (_previousEndedWithCr && textChunk.startsWith('\n')) {
+      textChunk = textChunk.substring(1);
+    }
+    _previousEndedWithCr = textChunk.endsWith('\r');
     final normalizedChunk = textChunk
         .replaceAll('\r\n', '\n')
         .replaceAll('\r', '\n');
@@ -36,6 +43,7 @@ class SseStreamParser {
   }
 
   Iterable<SseEvent> flush() sync* {
+    _previousEndedWithCr = false;
     final remaining = _buffer.toString().trim();
     _buffer.clear();
     if (remaining.isEmpty) {
