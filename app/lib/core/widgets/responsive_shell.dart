@@ -9,11 +9,13 @@ class _NavTarget {
   const _NavTarget({
     required this.path,
     required this.label,
+    required this.mobileLabel,
     required this.icon,
   });
 
   final String path;
   final String label;
+  final String mobileLabel;
   final IconData icon;
 }
 
@@ -42,27 +44,32 @@ class ResponsiveShell extends ConsumerWidget {
       const _NavTarget(
         path: '/chat',
         label: 'Ask Assistant',
+        mobileLabel: 'Ask',
         icon: Icons.chat_bubble_outline_rounded,
       ),
       const _NavTarget(
         path: '/history',
         label: 'History',
+        mobileLabel: 'History',
         icon: Icons.history_rounded,
       ),
       const _NavTarget(
         path: '/logs',
         label: 'Logs',
+        mobileLabel: 'Logs',
         icon: Icons.manage_search_rounded,
       ),
       if (authState.isAdmin) ...[
         const _NavTarget(
           path: '/admin',
           label: 'Sources (Admin)',
+          mobileLabel: 'Sources',
           icon: Icons.admin_panel_settings_outlined,
         ),
         const _NavTarget(
           path: '/evaluation',
           label: 'Evaluation',
+          mobileLabel: 'Evaluation',
           icon: Icons.assessment_outlined,
         ),
       ],
@@ -158,12 +165,14 @@ class ResponsiveShell extends ConsumerWidget {
               ? null
               : NavigationBar(
                   selectedIndex: selectedIndex,
+                  labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
                   onDestinationSelected: (idx) => context.go(targets[idx].path),
                   destinations: <NavigationDestination>[
                     for (final target in targets)
                       NavigationDestination(
                         icon: Icon(target.icon),
-                        label: target.label,
+                        label: target.mobileLabel,
+                        tooltip: target.label,
                       ),
                   ],
                 ),
