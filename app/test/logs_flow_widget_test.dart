@@ -42,6 +42,9 @@ class _LogsFakeAuthRepo implements AuthRepository {
   }) async {}
 
   @override
+  Future<void> resendConfirmation({required String email}) async {}
+
+  @override
   Future<bool> signUp({
     required String name,
     required String email,

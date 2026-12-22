@@ -40,7 +40,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
   final refreshNotifier = _RouterRefreshNotifier(ref);
   ref.onDispose(refreshNotifier.dispose);
 
-  return GoRouter(
+  final router = GoRouter(
     initialLocation: '/splash',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {
@@ -63,21 +63,20 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       }
 
       if (authState.status == AuthStatus.unauthenticated) {
-        if (location == '/auth/update-password') {
-          return '/auth/reset-password';
-        }
         return isPublicAuthRoute ? null : '/login';
       }
 
       // Authenticated user routing guards
-      if (location == '/splash' || isPublicAuthRoute) {
+      // Older signup emails also point at /auth/update-password. Only a
+      // Supabase recovery event above can activate that form.
+      if (location == '/splash' || location == '/auth/update-password' || isPublicAuthRoute) {
         return '/chat';
       }
 
       if ((location.startsWith('/admin') ||
               location.startsWith('/evaluation')) &&
-          authState.profileBundle != null &&
           !authState.isAdmin) {
+        if (authState.profileLoading) return '/splash';
         return '/chat';
       }
 
@@ -171,4 +170,6 @@ final goRouterProvider = Provider<GoRouter>((ref) {
       );
     },
   );
+  ref.onDispose(router.dispose);
+  return router;
 });

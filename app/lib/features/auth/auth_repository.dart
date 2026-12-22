@@ -10,7 +10,7 @@ import 'package:infra_assist/core/network/api_client.dart';
 
 enum AuthStatus { loading, unauthenticated, authenticated, passwordRecovery }
 
-enum AuthEventKind { signedIn, signedOut, passwordRecovery, tokenRefreshed }
+enum AuthEventKind { signedIn, signedOut, passwordRecovery, tokenRefreshed, linkFailed }
 
 class AuthEventNotice {
   const AuthEventNotice({required this.kind, this.userId, this.email});
@@ -28,6 +28,7 @@ class AuthSessionState {
     this.profileBundle,
     this.profileLoading = false,
     this.profileError,
+    this.linkError,
   });
 
   const AuthSessionState.loading() : this(status: AuthStatus.loading);
@@ -38,6 +39,7 @@ class AuthSessionState {
   final UserProfileBundle? profileBundle;
   final bool profileLoading;
   final ApiFailure? profileError;
+  final String? linkError;
 
   bool get isAuthenticated =>
       status == AuthStatus.authenticated ||
@@ -91,6 +93,8 @@ abstract class AuthRepository {
 
   Future<void> sendPasswordResetEmail({required String email});
 
+  Future<void> resendConfirmation({required String email});
+
   Future<void> updatePassword({required String newPassword});
 
   Future<void> signOut();
@@ -98,24 +102,23 @@ abstract class AuthRepository {
   void dispose();
 }
 
-String buildPasswordResetRedirectUrl({bool? overrideIsWeb, Uri? baseUri}) {
-  final isWeb = overrideIsWeb ?? kIsWeb;
-  if (isWeb) {
-    final origin = (baseUri ?? Uri.base).origin;
-    if (origin.isNotEmpty && origin != 'null') {
-      return '$origin/auth/update-password';
-    }
-    return 'http://localhost:8080/auth/update-password';
-  }
-  return 'io.infraassist.app://reset-password';
-}
+// Use the configured site root so signup works with the default web allowlist.
+String buildConfirmationRedirectUrl({bool? overrideIsWeb, Uri? baseUri}) =>
+    (overrideIsWeb ?? kIsWeb)
+        ? '${(baseUri ?? Uri.base).origin}/'
+        : 'io.infraassist.app://confirm-email';
+
+String buildPasswordResetRedirectUrl({bool? overrideIsWeb, Uri? baseUri}) =>
+    (overrideIsWeb ?? kIsWeb)
+        ? '${(baseUri ?? Uri.base).origin}/auth/update-password'
+        : 'io.infraassist.app://reset-password';
 
 class SupabaseAuthRepository implements AuthRepository {
   SupabaseAuthRepository(this._client) {
     _sub = _client.auth.onAuthStateChange.listen((data) {
       final session = data.session;
       final user = session?.user;
-      if (data.event == AuthChangeEvent.passwordRecovery) {
+      if (data.event == AuthChangeEvent.passwordRecovery && session != null) {
         _controller.add(
           AuthEventNotice(
             kind: AuthEventKind.passwordRecovery,
@@ -133,7 +136,8 @@ class SupabaseAuthRepository implements AuthRepository {
             email: user?.email,
           ),
         );
-      } else {
+      } else if (data.event == AuthChangeEvent.signedIn ||
+          data.event == AuthChangeEvent.initialSession) {
         _controller.add(
           AuthEventNotice(
             kind: AuthEventKind.signedIn,
@@ -141,6 +145,11 @@ class SupabaseAuthRepository implements AuthRepository {
             email: user?.email,
           ),
         );
+      }
+    }, onError: (Object error) {
+      // Expired links and PKCE links opened on another device arrive here.
+      if (!_controller.isClosed && !hasCurrentSession) {
+        _controller.add(const AuthEventNotice(kind: AuthEventKind.linkFailed));
       }
     });
   }
@@ -187,10 +196,19 @@ class SupabaseAuthRepository implements AuthRepository {
       email: email.trim(),
       password: password,
       data: <String, dynamic>{'name': name.trim()},
-      emailRedirectTo: buildPasswordResetRedirectUrl(),
+      emailRedirectTo: buildConfirmationRedirectUrl(),
     );
     // Returns true if session was granted immediately; false if email verification is required.
     return res.session != null;
+  }
+
+  @override
+  Future<void> resendConfirmation({required String email}) async {
+    await _client.auth.resend(
+      type: OtpType.signup,
+      email: email.trim(),
+      emailRedirectTo: buildConfirmationRedirectUrl(),
+    );
   }
 
   @override
@@ -238,6 +256,7 @@ final apiClientProvider = Provider<InfraApiClient>((ref) {
 });
 
 class AuthController extends Notifier<AuthSessionState> {
+  int _profileRequest = 0;
   StreamSubscription<AuthEventNotice>? _subscription;
   late AuthRepository _authRepo;
   late InfraApiClient _apiClient;
@@ -268,52 +287,60 @@ class AuthController extends Notifier<AuthSessionState> {
 
   void _handleAuthEvent(AuthEventNotice notice) {
     switch (notice.kind) {
+      case AuthEventKind.linkFailed:
+        state = const AuthSessionState(
+          status: AuthStatus.unauthenticated,
+          linkError: 'This link may have expired or opened on a different device. Try signing in, or request a new link and open it in the same browser or app.',
+        );
       case AuthEventKind.passwordRecovery:
-        state = state.copyWith(
+        _profileRequest++;
+        state = AuthSessionState(
           status: AuthStatus.passwordRecovery,
           userId: notice.userId,
           email: notice.email,
-          clearProfileError: true,
         );
       case AuthEventKind.signedOut:
+        _profileRequest++;
         state = const AuthSessionState(status: AuthStatus.unauthenticated);
       case AuthEventKind.signedIn:
-        final hadUser =
-            state.userId == notice.userId && state.profileBundle != null;
-        state = state.copyWith(
+        if (state.userId == notice.userId && state.isAuthenticated) return;
+        state = AuthSessionState(
           status: AuthStatus.authenticated,
           userId: notice.userId,
           email: notice.email,
-          clearProfileError: true,
         );
-        if (!hadUser) {
-          unawaited(refreshProfile());
-        }
+        unawaited(refreshProfile());
       case AuthEventKind.tokenRefreshed:
-        state = state.copyWith(userId: notice.userId, email: notice.email);
+        if (state.isAuthenticated && state.userId == notice.userId) {
+          state = state.copyWith(email: notice.email);
+        }
     }
   }
 
   Future<void> refreshProfile() async {
-    if (!state.isAuthenticated) {
+    if (!ref.mounted || state.status != AuthStatus.authenticated) {
       return;
     }
+    final request = ++_profileRequest;
+    bool current() => ref.mounted && request == _profileRequest;
     state = state.copyWith(profileLoading: true, clearProfileError: true);
     try {
       final bundle = await _apiClient.fetchMe();
+      if (!current()) return;
       state = state.copyWith(
         profileBundle: bundle,
         profileLoading: false,
         clearProfileError: true,
       );
     } on ApiFailure catch (err) {
+      if (!current()) return;
       if (err.kind == ApiFailureKind.unauthorized) {
-        await _authRepo.signOut();
-        state = const AuthSessionState(status: AuthStatus.unauthenticated);
+        await signOut();
         return;
       }
       state = state.copyWith(profileLoading: false, profileError: err);
     } catch (_) {
+      if (!current()) return;
       state = state.copyWith(
         profileLoading: false,
         profileError: const ApiFailure(
@@ -334,8 +361,11 @@ class AuthController extends Notifier<AuthSessionState> {
   }
 
   Future<void> signOut() async {
+    _profileRequest++;
     await _authRepo.signOut();
-    state = const AuthSessionState(status: AuthStatus.unauthenticated);
+    if (ref.mounted && !_authRepo.hasCurrentSession) {
+      state = const AuthSessionState(status: AuthStatus.unauthenticated);
+    }
   }
 }
 
@@ -344,6 +374,15 @@ final authControllerProvider =
 
 String formatAuthError(Object err) {
   if (err is AuthException) {
+    if (err.code == 'email_not_confirmed') {
+      return 'Confirm your email before signing in. Check your inbox and spam folder.';
+    }
+    if (err.code == 'invalid_credentials') {
+      return 'The email address or password is incorrect.';
+    }
+    if (err.statusCode == '429') {
+      return 'Too many attempts. Wait a moment before trying again.';
+    }
     return err.message;
   }
   if (err is ApiFailure) {
