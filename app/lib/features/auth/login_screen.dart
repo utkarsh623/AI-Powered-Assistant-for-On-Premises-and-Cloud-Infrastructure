@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:infra_assist/core/widgets/status_banner.dart';
+import 'package:infra_assist/features/auth/auth_frame.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
 
 class LoginScreen extends ConsumerStatefulWidget {
@@ -19,6 +20,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   bool _obscurePassword = true;
   bool _submitting = false;
   String? _errorMessage;
+  bool _showResend = false;
 
   @override
   void dispose() {
@@ -28,12 +30,13 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   }
 
   Future<void> _submit() async {
-    if (!(_formKey.currentState?.validate() ?? false)) {
+    if (_submitting || !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
     setState(() {
       _submitting = true;
       _errorMessage = null;
+      _showResend = false;
     });
     try {
       await ref
@@ -44,7 +47,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
           );
     } catch (err) {
       if (mounted) {
-        setState(() => _errorMessage = formatAuthError(err));
+        setState(() {
+          _errorMessage = formatAuthError(err);
+          _showResend = isUnconfirmedEmail(err);
+        });
       }
     } finally {
       if (mounted) {
@@ -56,17 +62,10 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final linkError = ref.watch(authControllerProvider.select((s) => s.linkError));
     return Scaffold(
       body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 440),
-              child: Card(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Form(
+        child: AuthFrame(child: Form(
                     key: _formKey,
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -75,7 +74,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         Row(
                           children: [
                             Icon(
-                              Icons.security_rounded,
+                              Icons.lock_outline_rounded,
                               size: 32,
                               color: scheme.primary,
                             ),
@@ -96,20 +95,24 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                         ),
                         const SizedBox(height: 8),
                         Text(
-                          'Cited Windows Server, Azure, Citrix, and networking guidance.',
+                          'Use your email and password to continue.',
                           style: Theme.of(context).textTheme.bodyMedium
                               ?.copyWith(color: scheme.onSurfaceVariant),
                         ),
                         const SizedBox(height: 20),
-                        if (_errorMessage != null) ...[
+                        if (_errorMessage != null || linkError != null) ...[
                           StatusBanner(
-                            message: _errorMessage!,
+                            message: _errorMessage ?? linkError!,
                             severity: AppBannerSeverity.error,
                           ),
                           const SizedBox(height: 16),
                         ],
+                        if (_showResend || linkError != null)
+                          ResendConfirmationButton(emailController: _emailController),
                         TextFormField(
                           controller: _emailController,
+                          autocorrect: false,
+                          enableSuggestions: false,
                           keyboardType: TextInputType.emailAddress,
                           textInputAction: TextInputAction.next,
                           autofillHints: const [AutofillHints.email],
@@ -119,7 +122,7 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ),
                           validator: (value) {
                             final trimmed = value?.trim() ?? '';
-                            if (trimmed.isEmpty || !trimmed.contains('@')) {
+                            if (!isValidEmail(trimmed)) {
                               return 'Enter a valid email address.';
                             }
                             return null;
@@ -202,14 +205,6 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
                           ],
                         ),
                       ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+),),),),);
   }
 }
