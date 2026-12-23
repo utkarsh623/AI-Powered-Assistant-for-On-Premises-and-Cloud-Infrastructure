@@ -1,5 +1,3 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -10,8 +8,21 @@ import 'package:infra_assist/core/widgets/status_banner.dart';
 import 'package:infra_assist/features/chat/chat_controller.dart';
 import 'package:infra_assist/features/history/history_controller.dart';
 
-class HistoryScreen extends ConsumerWidget {
+class HistoryScreen extends ConsumerStatefulWidget {
   const HistoryScreen({super.key});
+
+  @override
+  ConsumerState<HistoryScreen> createState() => _HistoryScreenState();
+}
+
+class _HistoryScreenState extends ConsumerState<HistoryScreen> {
+  final _search = TextEditingController();
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
 
   String _formatDate(DateTime dt) {
     final local = dt.toLocal();
@@ -29,7 +40,7 @@ class HistoryScreen extends ConsumerWidget {
       builder: (_) => _RenameConversationDialog(initialTitle: conv.title),
     );
 
-    if (newTitle == null || newTitle == conv.title) {
+    if (!context.mounted || newTitle == null || newTitle == conv.title) {
       return;
     }
 
@@ -82,7 +93,7 @@ class HistoryScreen extends ConsumerWidget {
       },
     );
 
-    if (confirmed != true) {
+    if (!context.mounted || confirmed != true) {
       return;
     }
 
@@ -90,6 +101,7 @@ class HistoryScreen extends ConsumerWidget {
       await ref
           .read(historyControllerProvider.notifier)
           .deleteConversation(conv.id);
+      if (!context.mounted) return;
       if (ref.read(chatControllerProvider).conversationId == conv.id) {
         ref.read(chatControllerProvider.notifier).startNewConversation();
       }
@@ -108,8 +120,18 @@ class HistoryScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final state = ref.watch(historyControllerProvider);
+    final query = _search.text.trim().toLowerCase();
+    final matches = state.conversations
+        .where(
+          (c) => [
+            c.title,
+            c.productFilter,
+            c.versionFilter,
+          ].any((field) => field?.toLowerCase().contains(query) ?? false),
+        )
+        .toList();
 
     return Center(
       child: ConstrainedBox(
@@ -135,7 +157,8 @@ class HistoryScreen extends ConsumerWidget {
                   ),
                   IconButton(
                     tooltip: 'Refresh history',
-                    onPressed: state.isLoading
+                    onPressed:
+                        state.isLoading || state.busyConversationId != null
                         ? null
                         : () => ref
                               .read(historyControllerProvider.notifier)
@@ -145,6 +168,26 @@ class HistoryScreen extends ConsumerWidget {
                 ],
               ),
               const SizedBox(height: 10),
+              if (state.conversations.isNotEmpty) ...[
+                TextField(
+                  controller: _search,
+                  onChanged: (_) => setState(() {}),
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    labelText: 'Search loaded conversations',
+                    hintText: 'Title, product or version',
+                    prefixIcon: const Icon(Icons.search),
+                    suffixIcon: _search.text.isEmpty
+                        ? null
+                        : IconButton(
+                            tooltip: 'Clear search',
+                            icon: const Icon(Icons.close),
+                            onPressed: () => setState(_search.clear),
+                          ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+              ],
               if (state.failure != null) ...[
                 StatusBanner(
                   title: state.failure!.kind == ApiFailureKind.offline
@@ -185,15 +228,53 @@ class HistoryScreen extends ConsumerWidget {
                             .read(historyControllerProvider.notifier)
                             .loadConversations(),
                         child: ListView.builder(
-                          itemCount: state.conversations.length,
+                          physics: const AlwaysScrollableScrollPhysics(),
+                          itemCount: matches.length + 1,
                           itemBuilder: (context, index) {
-                            final conv = state.conversations[index];
-                            final busy = state.busyConversationId == conv.id;
+                            if (index == matches.length) {
+                              return Column(
+                                children: [
+                                  if (matches.isEmpty)
+                                    const Padding(
+                                      padding: EdgeInsets.all(20),
+                                      child: Text(
+                                        'No matches in the conversations shown.',
+                                      ),
+                                    ),
+                                  if (state.hasMore)
+                                    OutlinedButton(
+                                      onPressed:
+                                          state.isLoading ||
+                                              state.busyConversationId != null
+                                          ? null
+                                          : () => ref
+                                                .read(
+                                                  historyControllerProvider
+                                                      .notifier,
+                                                )
+                                                .loadConversations(
+                                                  append: true,
+                                                ),
+                                      child: Text(
+                                        state.isLoading
+                                            ? 'Loading…'
+                                            : 'Load older conversations',
+                                      ),
+                                    ),
+                                ],
+                              );
+                            }
+                            final conv = matches[index];
+                            final busy =
+                                state.busyConversationId != null ||
+                                state.isLoading;
                             return Card(
                               margin: const EdgeInsets.only(bottom: 10),
                               child: ListTile(
                                 enabled: !busy,
-                                leading: const Icon(Icons.forum_outlined),
+                                leading: MediaQuery.sizeOf(context).width < 520
+                                    ? null
+                                    : const Icon(Icons.forum_outlined),
                                 title: Text(
                                   conv.title,
                                   style: const TextStyle(
@@ -217,12 +298,14 @@ class HistoryScreen extends ConsumerWidget {
                                   ],
                                 ),
                                 onTap: () {
-                                  unawaited(
-                                    ref
-                                        .read(chatControllerProvider.notifier)
-                                        .loadConversation(conv.id),
+                                  context.go(
+                                    Uri(
+                                      path: '/chat',
+                                      queryParameters: {
+                                        'conversationId': conv.id,
+                                      },
+                                    ).toString(),
                                   );
-                                  context.go('/chat');
                                 },
                                 trailing: Row(
                                   mainAxisSize: MainAxisSize.min,

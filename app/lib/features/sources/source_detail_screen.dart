@@ -13,7 +13,9 @@ Future<void> launchExternalSourceUrl(
   String rawUrl,
 ) async {
   final uri = Uri.tryParse(rawUrl.trim());
-  if (uri == null || uri.host.isEmpty || (uri.scheme != 'https' && uri.scheme != 'http')) {
+  if (uri == null ||
+      uri.host.isEmpty ||
+      (uri.scheme != 'https' && uri.scheme != 'http')) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(content: Text('Invalid or unsupported link scheme.')),
     );
@@ -32,14 +34,12 @@ Future<void> launchExternalSourceUrl(
   }
 }
 
-final chunkDetailProvider = FutureProvider.autoDispose.family<ChunkDetail, String>((
-  ref,
-  chunkId,
-) {
-  ref.watch(authControllerProvider.select((s) => s.userId));
-  final apiClient = ref.watch(apiClientProvider);
-  return apiClient.fetchChunkDetail(chunkId);
-});
+final chunkDetailProvider = FutureProvider.autoDispose
+    .family<ChunkDetail, String>((ref, chunkId) {
+      ref.watch(authControllerProvider.select((s) => s.userId));
+      final apiClient = ref.watch(apiClientProvider);
+      return apiClient.fetchChunkDetail(chunkId);
+    });
 
 class SourceDetailScreen extends ConsumerWidget {
   const SourceDetailScreen({

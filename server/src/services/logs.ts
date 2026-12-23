@@ -63,7 +63,7 @@ export interface LogTroubleshootResult {
   extractedSignals: ExtractedLogSignals;
   additionalRedactionCount: number;
   rawDeleted: true;
-  externalCallMade: true;
+  externalCallMade: boolean;
 }
 
 export interface LogAnalyzerService {
@@ -184,7 +184,7 @@ export class SanitizingLogAnalyzerService implements LogAnalyzerService {
         extractedSignals,
         additionalRedactionCount: reRedactedLog.redactionCount + reRedactedNote.redactionCount,
         rawDeleted: true,
-        externalCallMade: true,
+        externalCallMade: false,
       };
     }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -148,7 +150,10 @@ class LogsState {
 
 class LogsController extends Notifier<LogsState> {
   @override
-  LogsState build() => const LogsState();
+  LogsState build() {
+    ref.watch(authControllerProvider.select((s) => (s.userId, s.status)));
+    return const LogsState();
+  }
 
   void setProductFilter(String? product) {
     final normalized = (product == null || product.isEmpty) ? null : product;
@@ -167,10 +172,11 @@ class LogsController extends Notifier<LogsState> {
   }
 
   Future<bool> pickAndRedactFile() async {
+    final scope = ref;
     state = state.copyWith(clearFailure: true, clearNotice: true);
     try {
       final picked = await ref.read(logFilePickerProvider)();
-      if (picked == null) {
+      if (!scope.mounted || picked == null) {
         return false;
       }
       state = state.copyWith(
@@ -185,17 +191,20 @@ class LogsController extends Notifier<LogsState> {
         productFilter: state.productFilter,
         versionFilter: state.versionFilter,
       );
+      if (!scope.mounted) return false;
       state = state.copyWith(
         isRedacting: false,
         analysis: result,
         lastNotice:
-            'Redacted ${result.redactionCount} sensitive item(s) locally. Raw file discarded. Review and approve below before sending to RAG.',
+            'Redacted ${result.redactionCount} sensitive item(s) on the server. Review the preview before AI analysis.',
       );
       return true;
     } on ApiFailure catch (err) {
+      if (!scope.mounted) return false;
       state = state.copyWith(isRedacting: false, failure: err);
       return false;
     } catch (_) {
+      if (!scope.mounted) return false;
       state = state.copyWith(
         isRedacting: false,
         failure: const ApiFailure(
@@ -211,12 +220,14 @@ class LogsController extends Notifier<LogsState> {
     required String filename,
     required String content,
   }) async {
+    final scope = ref;
     final safeName = filename.trim().isEmpty
         ? 'synthetic.log'
         : filename.trim();
     state = state.copyWith(
       isRedacting: true,
       filename: safeName,
+      clearAnalysis: true,
       clearFailure: true,
       clearNotice: true,
       clearTroubleshootResult: true,
@@ -229,17 +240,20 @@ class LogsController extends Notifier<LogsState> {
         productFilter: state.productFilter,
         versionFilter: state.versionFilter,
       );
+      if (!scope.mounted) return false;
       state = state.copyWith(
         isRedacting: false,
         analysis: result,
         lastNotice:
-            'Redacted ${result.redactionCount} sensitive item(s) locally with zero external AI calls. Review and approve below.',
+            'Redacted ${result.redactionCount} sensitive item(s) on the server. Review the preview before AI analysis.',
       );
       return true;
     } on ApiFailure catch (err) {
+      if (!scope.mounted) return false;
       state = state.copyWith(isRedacting: false, failure: err);
       return false;
     } catch (_) {
+      if (!scope.mounted) return false;
       state = state.copyWith(
         isRedacting: false,
         failure: const ApiFailure(
@@ -255,9 +269,11 @@ class LogsController extends Notifier<LogsState> {
     required String approvedRedactedText,
     String? userQuestion,
   }) async {
+    final scope = ref;
     final filename = state.analysis?.filename ?? state.filename;
     state = state.copyWith(
       isTroubleshooting: true,
+      clearTroubleshootResult: true,
       clearFailure: true,
       clearNotice: true,
     );
@@ -270,6 +286,8 @@ class LogsController extends Notifier<LogsState> {
         productFilter: state.productFilter,
         versionFilter: state.versionFilter,
       );
+      if (!scope.mounted) return false;
+      unawaited(ref.read(authControllerProvider.notifier).refreshProfile());
       state = state.copyWith(
         isTroubleshooting: false,
         troubleshootResult: res,
@@ -278,9 +296,11 @@ class LogsController extends Notifier<LogsState> {
       );
       return true;
     } on ApiFailure catch (err) {
+      if (!scope.mounted) return false;
       state = state.copyWith(isTroubleshooting: false, failure: err);
       return false;
     } catch (_) {
+      if (!scope.mounted) return false;
       state = state.copyWith(
         isTroubleshooting: false,
         failure: const ApiFailure(
@@ -310,6 +330,5 @@ class LogsController extends Notifier<LogsState> {
   }
 }
 
-final logsControllerProvider = NotifierProvider<LogsController, LogsState>(
-  LogsController.new,
-);
+final logsControllerProvider =
+    NotifierProvider.autoDispose<LogsController, LogsState>(LogsController.new);

@@ -138,7 +138,20 @@ class _CopyableCodeBlockState extends State<_CopyableCodeBlock> {
   }
 
   Future<void> _copyCode() async {
-    await Clipboard.setData(ClipboardData(text: widget.code));
+    try {
+      await Clipboard.setData(ClipboardData(text: widget.code));
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Clipboard unavailable. Select the command to copy it.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
     if (!mounted) {
       return;
     }

@@ -295,7 +295,8 @@ class ChatController extends Notifier<ChatState> {
       if (!finished) {
         throw const ApiFailure(
           kind: ApiFailureKind.serverError,
-          message: 'The connection ended before the answer was complete. Please retry.',
+          message:
+              'The connection ended before the answer was complete. Please retry.',
         );
       }
       state = state.copyWith(isStreaming: false, isServerWakingUp: false);
@@ -487,10 +488,14 @@ class ChatController extends Notifier<ChatState> {
     _request++;
     _cancelToken?.cancel('Stopped by user');
     _cancelToken = null;
-    _updateAssistantMessage('', (msg) => msg.copyWith(
-      isStreaming: false, status: 'stopped',
-      content: msg.content.isEmpty ? 'Generation stopped.' : msg.content,
-    ));
+    _updateAssistantMessage(
+      '',
+      (msg) => msg.copyWith(
+        isStreaming: false,
+        status: 'stopped',
+        content: msg.content.isEmpty ? 'Generation stopped.' : msg.content,
+      ),
+    );
     state = state.copyWith(isStreaming: false, isServerWakingUp: false);
   }
 

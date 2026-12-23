@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
@@ -46,12 +47,13 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   void _syncConversationRoute() {
     final targetId = widget.initialConversationId;
+    if (targetId == null) _loadedConversationParam = null;
     if (targetId != null &&
         targetId.isNotEmpty &&
         targetId != _loadedConversationParam) {
       _loadedConversationParam = targetId;
       Future<void>.microtask(() {
-        if (mounted) {
+        if (mounted && widget.initialConversationId == targetId) {
           unawaited(
             ref
                 .read(chatControllerProvider.notifier)
@@ -72,20 +74,23 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
 
   Future<void> _sendFromInput() async {
     final text = _questionController.text.trim();
-    if (text.isEmpty) {
+    final chat = ref.read(chatControllerProvider);
+    if (text.isEmpty || chat.isStreaming || chat.isLoadingConversation) {
+      return;
+    }
+    if (text.length < 2 || text.length > 4000) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Enter between 2 and 4,000 characters.')),
+      );
       return;
     }
     _questionController.clear();
     await ref.read(chatControllerProvider.notifier).sendQuestion(text);
-    _scrollToBottom();
-    if (mounted) {
-      _composerFocus.requestFocus();
-    }
   }
 
   void _scrollToBottom() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (_scrollController.hasClients) {
+      if (mounted && _scrollController.hasClients) {
         unawaited(
           _scrollController.animateTo(
             _scrollController.position.maxScrollExtent,
@@ -100,6 +105,15 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
   @override
   Widget build(BuildContext context) {
     final chatState = ref.watch(chatControllerProvider);
+    ref.listen(chatControllerProvider.select((s) => s.messages.length), (
+      old,
+      count,
+    ) {
+      // Move to the newly asked question once, then leave the reader in control.
+      if (count > (old ?? 0) && ref.read(chatControllerProvider).isStreaming) {
+        _scrollToBottom();
+      }
+    });
     final authState = ref.watch(authControllerProvider);
     final quota = authState.profileBundle?.quota;
     final isAdmin = authState.isAdmin;
@@ -122,7 +136,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 mode: chatState.mode,
                 isAdmin: isAdmin,
                 quota: quota,
-                isStreaming: chatState.isStreaming,
+                isStreaming:
+                    chatState.isStreaming || chatState.isLoadingConversation,
                 compactHeader: compactHeader,
                 expanded: filtersExpanded,
                 maxPanelHeight: constraints.maxHeight * 0.42,
@@ -137,33 +152,46 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                     .setVersionFilter(val),
                 onModeChanged: (val) =>
                     ref.read(chatControllerProvider.notifier).setMode(val),
-                onNewChat: () => ref
-                    .read(chatControllerProvider.notifier)
-                    .startNewConversation(),
+                onNewChat: () {
+                  _questionController.clear();
+                  ref
+                      .read(chatControllerProvider.notifier)
+                      .startNewConversation();
+                  if (widget.initialConversationId != null) context.go('/chat');
+                },
               ),
             ),
-            if (chatState.isServerWakingUp)
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: StatusBanner(
-                  title: 'Server is waking up',
-                  message:
-                      'Waiting for the API instance to spin up. Free hosting cold starts usually take 20-40 seconds.',
-                  severity: AppBannerSeverity.warning,
+            if (chatState.isServerWakingUp || chatState.activeFailure != null)
+              ConstrainedBox(
+                constraints: BoxConstraints(
+                  maxHeight: constraints.maxHeight * .3,
                 ),
-              ),
-            if (chatState.activeFailure != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                child: _FailureBanner(
-                  failure: chatState.activeFailure!,
-                  canRetry:
-                      chatState.lastQuestion != null && !chatState.isStreaming,
-                  onRetry: () => ref
-                      .read(chatControllerProvider.notifier)
-                      .retryLastQuestion(),
-                  onDismiss: () =>
-                      ref.read(chatControllerProvider.notifier).clearBanner(),
+                child: SingleChildScrollView(
+                  child: chatState.isServerWakingUp
+                      ? const Padding(
+                          padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: StatusBanner(
+                            title: 'Server is waking up',
+                            message:
+                                'Connecting to InfraAssist. The first request may take up to a minute.',
+                            severity: AppBannerSeverity.warning,
+                          ),
+                        )
+                      : Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: _FailureBanner(
+                            failure: chatState.activeFailure!,
+                            canRetry:
+                                chatState.lastQuestion != null &&
+                                !chatState.isStreaming,
+                            onRetry: () => ref
+                                .read(chatControllerProvider.notifier)
+                                .retryLastQuestion(),
+                            onDismiss: () => ref
+                                .read(chatControllerProvider.notifier)
+                                .clearBanner(),
+                          ),
+                        ),
                 ),
               ),
             Expanded(
@@ -176,6 +204,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                       )
                     : chatState.messages.isEmpty
                     ? _ExampleQuestionsView(
+                        grounded: chatState.mode == 'rag',
                         onSelectExample: (example) {
                           final controller = ref.read(
                             chatControllerProvider.notifier,
@@ -200,7 +229,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                               return _AssistantMessageCard(
                                 message: msg,
                                 onRetry:
-                                    chatState.lastQuestion != null &&
+                                    index == chatState.messages.length - 1 &&
+                                        chatState.lastQuestion != null &&
                                         !chatState.isStreaming
                                     ? () => ref
                                           .read(chatControllerProvider.notifier)
@@ -225,6 +255,7 @@ class _ChatScreenState extends ConsumerState<ChatScreen> {
                 controller: _questionController,
                 focusNode: _composerFocus,
                 isStreaming: chatState.isStreaming,
+                isLoading: chatState.isLoadingConversation,
                 onSend: _sendFromInput,
                 onStop: () =>
                     ref.read(chatControllerProvider.notifier).stopStreaming(),
@@ -313,7 +344,11 @@ class _FilterAndQuotaBarState extends State<_FilterAndQuotaBar> {
                     value: '',
                     child: Text('All products'),
                   ),
-                  for (final p in kProductFilterOptions)
+                  for (final p in {
+                    ...kProductFilterOptions,
+                    if (widget.productFilter?.isNotEmpty == true)
+                      widget.productFilter!,
+                  })
                     DropdownMenuItem(value: p, child: Text(p)),
                 ],
                 onChanged: widget.isStreaming
@@ -347,7 +382,11 @@ class _FilterAndQuotaBarState extends State<_FilterAndQuotaBar> {
                     value: '',
                     child: Text('All versions'),
                   ),
-                  for (final v in kVersionFilterOptions)
+                  for (final v in {
+                    ...kVersionFilterOptions,
+                    if (widget.versionFilter?.isNotEmpty == true)
+                      widget.versionFilter!,
+                  })
                     DropdownMenuItem(value: v, child: Text(v)),
                 ],
                 onChanged: widget.isStreaming
@@ -499,7 +538,11 @@ class _FailureBanner extends StatelessWidget {
 }
 
 class _ExampleQuestionsView extends StatelessWidget {
-  const _ExampleQuestionsView({required this.onSelectExample});
+  const _ExampleQuestionsView({
+    required this.onSelectExample,
+    required this.grounded,
+  });
+  final bool grounded;
 
   final void Function(DemoExampleQuestion example) onSelectExample;
 
@@ -528,7 +571,9 @@ class _ExampleQuestionsView extends StatelessWidget {
               ),
               const SizedBox(height: 6),
               Text(
-                'Answers are grounded strictly in indexed vendor documentation with step-by-step checks and source citations.',
+                grounded
+                    ? 'Describe the symptom and include the product, version or error code for more precise checks.'
+                    : 'Comparison mode is on. Answers use the model alone and do not include verified documentation.',
                 textAlign: TextAlign.center,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -538,7 +583,7 @@ class _ExampleQuestionsView extends StatelessWidget {
               Semantics(
                 header: true,
                 child: Text(
-                  'Try a demo scenario:',
+                  'Try a sample question',
                   style: Theme.of(
                     context,
                   ).textTheme.titleSmall?.copyWith(fontWeight: FontWeight.w700),
@@ -730,10 +775,15 @@ class _AssistantMessageCard extends StatelessWidget {
                   ],
                 ),
               )
-            else ...[
-              MarkdownAnswerView(
-                markdown: message.content,
-                onTapLink: (url) => launchExternalSourceUrl(context, url),
+            else if (message.isStreaming ||
+                message.status == 'error' ||
+                message.status == 'stopped') ...[
+              // Keep unfinished commands and links inert until the final frame.
+              Text(
+                message.content,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodyMedium?.copyWith(height: 1.48),
               ),
               if (message.isStreaming) ...[
                 const SizedBox(height: 10),
@@ -741,7 +791,11 @@ class _AssistantMessageCard extends StatelessWidget {
                   semanticsLabel: 'Streaming answer in progress',
                 ),
               ],
-            ],
+            ] else
+              MarkdownAnswerView(
+                markdown: message.content,
+                onTapLink: (url) => launchExternalSourceUrl(context, url),
+              ),
             if (message.versionWarnings.isNotEmpty) ...[
               const SizedBox(height: 12),
               for (final w in message.versionWarnings)
@@ -764,11 +818,41 @@ class _AssistantMessageCard extends StatelessWidget {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   if (message.status != 'error' &&
+                      message.status != 'stopped' &&
                       !message.id.startsWith('local-'))
                     FeedbackBar(
                       messageId: message.id,
                       currentRating: message.userFeedbackRating,
                       onSubmitFeedback: onSubmitFeedback,
+                    ),
+                  if (message.content.isNotEmpty &&
+                      message.status != 'error' &&
+                      message.status != 'stopped')
+                    TextButton.icon(
+                      icon: const Icon(Icons.copy_all_outlined, size: 18),
+                      label: const Text('Copy answer'),
+                      onPressed: () async {
+                        try {
+                          await Clipboard.setData(
+                            ClipboardData(text: message.content),
+                          );
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(content: Text('Answer copied')),
+                            );
+                          }
+                        } catch (_) {
+                          if (context.mounted) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Could not copy. Select the answer text to copy it.',
+                                ),
+                              ),
+                            );
+                          }
+                        }
+                      },
                     ),
                   if (onRetry != null)
                     OutlinedButton.icon(
@@ -803,6 +887,11 @@ class _AssistantMessageCard extends StatelessWidget {
         scheme.onSecondaryContainer,
       ),
       'error' => ('Error', scheme.errorContainer, scheme.onErrorContainer),
+      'stopped' => (
+        'Stopped',
+        scheme.surfaceContainerHighest,
+        scheme.onSurface,
+      ),
       _ => ('Streaming...', scheme.surfaceContainerHighest, scheme.onSurface),
     };
     return Container(
@@ -826,6 +915,7 @@ class _ComposerBar extends StatelessWidget {
   const _ComposerBar({
     required this.controller,
     required this.focusNode,
+    required this.isLoading,
     required this.isStreaming,
     required this.onSend,
     required this.onStop,
@@ -833,6 +923,7 @@ class _ComposerBar extends StatelessWidget {
 
   final TextEditingController controller;
   final FocusNode focusNode;
+  final bool isLoading;
   final bool isStreaming;
   final VoidCallback onSend;
   final VoidCallback onStop;
@@ -877,7 +968,7 @@ class _ComposerBar extends StatelessWidget {
                         focusNode: focusNode,
                         minLines: 1,
                         maxLines: 4,
-                        readOnly: isStreaming,
+                        readOnly: isLoading,
                         textInputAction: TextInputAction.send,
                         onSubmitted: (_) {
                           if (!isStreaming) {
@@ -900,7 +991,7 @@ class _ComposerBar extends StatelessWidget {
                       )
                     else
                       FilledButton.icon(
-                        onPressed: onSend,
+                        onPressed: isLoading ? null : onSend,
                         icon: const Icon(Icons.send_rounded),
                         label: const Text('Ask'),
                       ),

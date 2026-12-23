@@ -12,7 +12,10 @@ import 'package:infra_assist/core/models/evaluation_models.dart';
 import 'package:infra_assist/core/models/log_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
 import 'package:infra_assist/core/network/sse_parser.dart';
+import 'package:infra_assist/core/routing/app_router.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
+import 'package:infra_assist/features/chat/chat_controller.dart';
+import 'package:infra_assist/features/logs/logs_controller.dart';
 import 'package:infra_assist/main.dart';
 
 class _FakeAuthRepository implements AuthRepository {
@@ -54,7 +57,11 @@ class _FakeAuthRepository implements AuthRepository {
   }
 
   @override
-  Future<void> resendConfirmation({required String email}) async {}
+  Future<void> resendConfirmation({required String email}) async {
+    resentTo = email;
+  }
+
+  String? resentTo;
 
   @override
   Future<bool> signUp({
@@ -101,6 +108,8 @@ class _FakeApiClient implements InfraApiClient {
 
   final bool isAdmin;
   bool failNextChatWithWakingUp = false;
+  bool truncate = false;
+  Completer<void>? pause;
   int feedbackCalls = 0;
   int? lastFeedbackRating;
   String? lastFeedbackComment;
@@ -420,6 +429,8 @@ class _FakeApiClient implements InfraApiClient {
       event: 'token',
       data: <String, dynamic>{'text': markdown},
     );
+    if (truncate) return;
+    if (pause != null) await pause!.future;
 
     final citationsPayload = <Map<String, dynamic>>[
       <String, dynamic>{
@@ -474,6 +485,100 @@ void main() {
     supabaseUrl: 'https://example.supabase.co',
     supabasePublishableKey: 'sb_publishable_test_key',
     apiBaseUrl: 'http://localhost:8080',
+  );
+
+  testWidgets('signup, resend and old confirmation URLs never open recovery', (
+    tester,
+  ) async {
+    final repo = _FakeAuthRepository();
+    addTearDown(repo.dispose);
+    await tester.binding.setSurfaceSize(const Size(1100, 800));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appConfigProvider.overrideWithValue(testConfig),
+          authRepositoryProvider.overrideWithValue(repo),
+          apiClientProvider.overrideWithValue(_FakeApiClient()),
+        ],
+        child: const InfraAssistApp(),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(InfraAssistApp)),
+    );
+    final router = container.read(goRouterProvider);
+    router.go('/auth/update-password');
+    await tester.pumpAndSettle();
+    expect(find.text('Sign in to InfraAssist'), findsOneWidget);
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    final fields = find.byType(TextFormField);
+    await tester.enterText(fields.at(0), 'Test Operator');
+    await tester.enterText(fields.at(1), 'operator@example.com');
+    await tester.enterText(fields.at(2), 'Example123!');
+    await tester.enterText(fields.at(3), 'Example123!');
+    await tester.tap(find.text('Create account'));
+    await tester.pumpAndSettle();
+    expect(find.text('Check your inbox'), findsOneWidget);
+    await tester.tap(find.text('Resend confirmation email'));
+    await tester.pumpAndSettle();
+    expect(repo.resentTo, 'operator@example.com');
+    expect(find.text('Link sent'), findsOneWidget);
+    await repo.signInWithPassword(
+      email: 'operator@example.com',
+      password: 'Example123!',
+    );
+    await tester.pumpAndSettle();
+    router.go('/auth/update-password?code=legacy');
+    await tester.pumpAndSettle();
+    expect(find.text('Ask an infrastructure question'), findsOneWidget);
+    expect(find.text('Set New Password'), findsNothing);
+    expect(repo.updatedPassword, isNull);
+    await repo.signOut();
+    repo._controller.add(const AuthEventNotice(kind: AuthEventKind.linkFailed));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('link may have expired'), findsOneWidget);
+  });
+
+  test(
+    'cancelled streams and signed-out sessions cannot repopulate chat or logs',
+    () async {
+      final repo = _FakeAuthRepository(startSignedIn: true);
+      final api = _FakeApiClient()..pause = Completer<void>();
+      final container = ProviderContainer(
+        overrides: [
+          authRepositoryProvider.overrideWithValue(repo),
+          apiClientProvider.overrideWithValue(api),
+        ],
+      );
+      addTearDown(repo.dispose);
+      addTearDown(container.dispose);
+      final chat = container.read(chatControllerProvider.notifier);
+      final pending = chat.sendQuestion('Old question');
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(chatControllerProvider).isStreaming, isTrue);
+      chat.startNewConversation();
+      api.pause!.complete();
+      await pending;
+      expect(container.read(chatControllerProvider).messages, isEmpty);
+      api.truncate = true;
+      await chat.sendQuestion('Partial answer');
+      expect(
+        container.read(chatControllerProvider).messages.last.status,
+        'error',
+      );
+      expect(container.read(chatControllerProvider).isStreaming, isFalse);
+      container.listen(logsControllerProvider, (_, _) {});
+      container
+          .read(logsControllerProvider.notifier)
+          .setProductFilter('Citrix');
+      await container.read(authControllerProvider.notifier).signOut();
+      await Future<void>.delayed(Duration.zero);
+      expect(container.read(chatControllerProvider).messages, isEmpty);
+      expect(container.read(logsControllerProvider).productFilter, isNull);
+    },
   );
 
   testWidgets(
@@ -634,6 +739,12 @@ void main() {
 
       // Switch to History -> Rename and Delete conversation
       await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      expect(find.text('DNS Forwarder Check'), findsOneWidget);
+      await tester.enterText(find.byType(TextField).first, 'no-match');
+      await tester.pumpAndSettle();
+      expect(find.text('DNS Forwarder Check'), findsNothing);
+      await tester.tap(find.byTooltip('Clear search'));
       await tester.pumpAndSettle();
       expect(find.text('DNS Forwarder Check'), findsOneWidget);
 

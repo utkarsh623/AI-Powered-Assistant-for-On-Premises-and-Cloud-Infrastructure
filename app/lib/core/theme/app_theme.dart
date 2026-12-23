@@ -24,12 +24,21 @@ final themeModeProvider = NotifierProvider<ThemeModeNotifier, ThemeMode>(
 class AppTheme {
   AppTheme._();
 
-  static const Color _seedBlue = Color(0xFF0F4C81);
-  static const Color _accentTeal = Color(0xFF00796B);
+  static const Color _seedBlue = Color(0xFF115897);
+  static const Color _accentTeal = Color(0xFF006B60);
 
   static ThemeData light() {
     final scheme = ColorScheme.fromSeed(
       seedColor: _seedBlue,
+      primary: _seedBlue,
+      surface: Colors.white,
+      surfaceContainerLow: Colors.white,
+      surfaceContainerLowest: const Color(0xFFF8FAFD),
+      onSurface: const Color(0xFF13283F),
+      onSurfaceVariant: const Color(0xFF4A5C71),
+      outlineVariant: const Color(0xFFD9E2ED),
+      primaryContainer: const Color(0xFFE1EFFE),
+      onPrimaryContainer: const Color(0xFF103E6C),
       secondary: _accentTeal,
       brightness: Brightness.light,
     );
@@ -49,7 +58,34 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       colorScheme: scheme,
-      scaffoldBackgroundColor: scheme.surface,
+      scaffoldBackgroundColor: scheme.brightness == Brightness.dark
+          ? scheme.surface
+          : const Color(0xFFF3F7FB),
+      dividerTheme: DividerThemeData(
+        color: scheme.outlineVariant,
+        thickness: 1,
+      ),
+      navigationBarTheme: NavigationBarThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        indicatorColor: scheme.primaryContainer,
+        elevation: 0,
+      ),
+      navigationRailTheme: NavigationRailThemeData(
+        backgroundColor: scheme.surfaceContainerLow,
+        indicatorColor: scheme.primaryContainer,
+        selectedLabelTextStyle: TextStyle(
+          color: scheme.primary,
+          fontWeight: FontWeight.w700,
+          fontSize: 12,
+        ),
+        unselectedLabelTextStyle: TextStyle(
+          color: scheme.onSurfaceVariant,
+          fontSize: 12,
+        ),
+      ),
+      snackBarTheme: const SnackBarThemeData(
+        behavior: SnackBarBehavior.floating,
+      ),
       // Enforce >= 48x48dp tap targets cleanly on both Android and Web/Desktop.
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,
@@ -61,12 +97,19 @@ class AppTheme {
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
           minimumSize: const Size(64, 48),
           tapTargetSize: MaterialTapTargetSize.padded,
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          side: BorderSide(color: scheme.outlineVariant),
           minimumSize: const Size(64, 48),
           tapTargetSize: MaterialTapTargetSize.padded,
         ),
@@ -82,6 +125,13 @@ class AppTheme {
         foregroundColor: scheme.onSurface,
         elevation: 0,
         centerTitle: false,
+        titleTextStyle: TextStyle(
+          fontSize: 21,
+          fontWeight: FontWeight.w700,
+          letterSpacing: -.5,
+          color: scheme.onSurface,
+        ),
+        shape: Border(bottom: BorderSide(color: scheme.outlineVariant)),
       ),
       cardTheme: CardThemeData(
         elevation: 0,
@@ -95,7 +145,7 @@ class AppTheme {
         filled: true,
         fillColor: scheme.brightness == Brightness.dark
             ? scheme.surfaceContainerHigh
-            : scheme.surfaceContainerLowest,
+            : scheme.surface,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
           borderSide: BorderSide(color: scheme.outline),

@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
 <head>
   <!--
     If you are serving your web app in a path other than the root, change the
@@ -17,6 +17,8 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="theme-color" content="#0a1c39">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="InfraAssist — Cited Infrastructure Setup and Troubleshooting Assistant.">
 
@@ -33,6 +35,38 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <script src="flutter_bootstrap.js" async></script>
+  <style>
+    body { margin: 0; background: #f3f7fb; }
+    #boot { position: fixed; inset: 0; display: grid; place-content: center;
+      text-align: center; color: #13283f; font: 16px/1.6 system-ui, sans-serif; padding: 24px; }
+    #boot strong { font-size: 26px; letter-spacing: -1px; }
+    #boot progress { margin: 16px auto; accent-color: #115897; }
+    #boot button { font: inherit; background: #115897; color: white;
+      border: none; border-radius: 10px; padding: 12px 24px; margin: 12px auto; cursor: pointer; }
+  </style>
+  <div id="boot" role="status">
+    <strong>InfraAssist</strong>
+    <progress aria-label="Loading InfraAssist"></progress>
+    <span id="boot-message">Opening your workspace…</span>
+    <button type="button" id="reload" hidden>Try again</button>
+    <noscript>Enable JavaScript to use InfraAssist.</noscript>
+  </div>
+  <script>
+    const loadingScreen = document.getElementById('boot');
+    const retry = document.getElementById('reload');
+    retry.onclick = () => location.reload();
+    function showRetry() {
+      if (!loadingScreen.isConnected) return;
+      document.getElementById('boot-message').textContent =
+        'Loading is taking longer than expected. Check your connection or try again.';
+      retry.hidden = false;
+    }
+    const slowStart = setTimeout(showRetry, 25000);
+    window.addEventListener('flutter-first-frame', () => {
+      clearTimeout(slowStart);
+      loadingScreen.remove();
+    }, {once: true});
+  </script>
+  <script src="flutter_bootstrap.js" async onerror="showRetry()"></script>
 </body>
 </html>

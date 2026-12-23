@@ -40,7 +40,7 @@ InfraAssist is a strictly advisory RAG assistant for Windows Server, Azure, Citr
 
 ### Privacy-First Log Troubleshooting (**Logs**)
 Use synthetic/non-production logs only. Never upload real passwords or unapproved customer data.
-1. **Step 1 (Local Input):** Upload a `.log` or `.txt` file (`<= 256 KB`), paste lines locally, or click a **Synthetic Sample** chip, then click **Redact & Extract Signals (Local Only)**.
+1. **Step 1 (Local Input):** Upload a `.log` or `.txt` file (`<= 256 KB`), paste lines locally, or click a **Synthetic Sample** chip, then click **Redact and preview**.
    - InfraAssist validates the file type/UTF-8 content and strips passwords, private keys, API keys/tokens, JWTs, SAS keys, emails, IPs, and hostnames on-server in memory, discarding the raw buffer immediately (`Raw upload deleted`, `0 external AI calls made`).
 2. **Step 2 (Inspect & Approve):** Review the extracted timestamps, log levels, error codes (`0x80090322`), Event IDs (`1014`, `1022`), and `[REDACTED_*]` placeholders. Edit lines or add an optional question if needed.
 3. **Step 3 (Approve & Troubleshoot with RAG):** Click **Approve & Troubleshoot with RAG** to run defensive re-redaction + hybrid search and view cited troubleshooting guidance.

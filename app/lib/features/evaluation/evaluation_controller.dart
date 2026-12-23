@@ -79,10 +79,14 @@ class EvaluationState {
 }
 
 class EvaluationController extends Notifier<EvaluationState> {
+  int _selection = 0;
   @override
   EvaluationState build() {
-    final auth = ref.watch(authControllerProvider);
-    if (auth.isAuthenticated && auth.isAdmin) {
+    final adminId = ref.watch(
+      authControllerProvider.select((s) => s.isAdmin ? s.userId : null),
+    );
+    ref.onDispose(() => _selection++);
+    if (adminId != null) {
       Future<void>.microtask(refreshAll);
       return const EvaluationState(
         isLoadingQuestions: true,
@@ -170,17 +174,21 @@ class EvaluationController extends Notifier<EvaluationState> {
   }
 
   Future<void> selectRun(String runId) async {
+    final request = ++_selection;
     state = state.copyWith(isLoadingResults: true, clearFailure: true);
     final apiClient = ref.read(apiClientProvider);
     try {
       final details = await apiClient.fetchEvalRunResults(runId);
+      if (request != _selection) return;
       state = state.copyWith(
         selectedRunDetails: details,
         isLoadingResults: false,
       );
     } on ApiFailure catch (err) {
+      if (request != _selection) return;
       state = state.copyWith(isLoadingResults: false, failure: err);
     } catch (_) {
+      if (request != _selection) return;
       state = state.copyWith(
         isLoadingResults: false,
         failure: const ApiFailure(
@@ -297,10 +305,7 @@ class EvaluationController extends Notifier<EvaluationState> {
         clarity: clarity,
         notes: notes,
       );
-      final runId = state.selectedRunDetails?.run.id;
-      if (runId != null) {
-        await Future.wait<void>(<Future<void>>[selectRun(runId), loadRuns()]);
-      }
+      await loadRuns();
       state = state.copyWith(
         clearBusyResultId: true,
         lastNotice:
@@ -337,10 +342,7 @@ class EvaluationController extends Notifier<EvaluationState> {
         resultId: resultId,
         failureLabel: failureLabel,
       );
-      final runId = state.selectedRunDetails?.run.id;
-      if (runId != null) {
-        await Future.wait<void>(<Future<void>>[selectRun(runId), loadRuns()]);
-      }
+      await loadRuns();
       state = state.copyWith(
         clearBusyResultId: true,
         lastNotice: failureLabel == null

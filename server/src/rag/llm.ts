@@ -230,13 +230,14 @@ export class GeminiAnswerProvider implements AnswerProvider {
     }, timeoutMs);
     timeoutTimer.unref?.();
 
-    let lastFinishReason = 'STOP';
+    let hasContent = false;
     let emittedDelta = false;
     const maxAttempts = 2;
 
     try {
       const params = this.buildGenerateParams(req, combinedController.signal);
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
+        let lastFinishReason: string | undefined;
         try {
           const stream = await this.client.models.generateContentStream(params);
 
@@ -272,10 +273,27 @@ export class GeminiAnswerProvider implements AnswerProvider {
             const text = chunk.text;
             if (typeof text === 'string' && text.length > 0) {
               emittedDelta = true;
+              if (text.trim()) hasContent = true;
               yield { type: 'delta', text };
             }
           }
 
+          if (combinedController.signal.aborted) {
+            throw classifyLlmError(new Error('Aborted'), {
+              timedOut,
+              callerAborted: Boolean(req.signal?.aborted),
+            });
+          }
+          // A partial command must never be recorded as a completed answer.
+          if (!hasContent || lastFinishReason !== 'STOP') {
+            throw new AnswerGenerationError(
+              'upstream_error',
+              lastFinishReason === 'MAX_TOKENS'
+                ? 'The answer reached its length limit. Ask for one step at a time.'
+                : 'The model returned an incomplete answer. Please retry.',
+              { retryable: true, detail: lastFinishReason ?? 'Missing finish reason' }
+            );
+          }
           yield { type: 'done', finishReason: lastFinishReason };
           return;
         } catch (err) {

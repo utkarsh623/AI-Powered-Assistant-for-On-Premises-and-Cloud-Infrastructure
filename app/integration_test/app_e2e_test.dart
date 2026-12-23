@@ -546,10 +546,8 @@ void main() {
       await tester.pumpAndSettle();
       await tester.tap(find.text(kSyntheticLogPresets.first.label));
       await tester.pumpAndSettle();
-      await tester.ensureVisible(
-        find.text('Redact & Extract Signals (Local Only)'),
-      );
-      await tester.tap(find.text('Redact & Extract Signals (Local Only)'));
+      await tester.ensureVisible(find.text('Redact and preview'));
+      await tester.tap(find.text('Redact and preview'));
       await tester.pumpAndSettle();
       expect(find.text('0 external AI calls made'), findsOneWidget);
       expect(apiClient.troubleshootCalls, 0);

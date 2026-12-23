@@ -45,8 +45,9 @@ class _ResendState extends ConsumerState<ResendConfirmationButton> {
         () => setState(() => _cooldown = null),
       );
     } catch (err) {
-      if (mounted)
+      if (mounted) {
         messenger.showSnackBar(SnackBar(content: Text(formatAuthError(err))));
+      }
     } finally {
       if (mounted) setState(() => _busy = false);
     }

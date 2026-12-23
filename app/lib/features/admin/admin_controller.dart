@@ -159,8 +159,10 @@ class AdminState {
 class AdminController extends Notifier<AdminState> {
   @override
   AdminState build() {
-    final auth = ref.watch(authControllerProvider);
-    if (auth.isAuthenticated && auth.isAdmin) {
+    final adminId = ref.watch(
+      authControllerProvider.select((s) => s.isAdmin ? s.userId : null),
+    );
+    if (adminId != null) {
       Future<void>.microtask(refreshAll);
       return const AdminState(
         isLoadingDocuments: true,

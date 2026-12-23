@@ -86,6 +86,11 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
   Future<void> _approveAndTroubleshoot() async {
     final approved = _approvedRedactedController.text.trim();
     if (approved.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Review the redacted log before approving it.'),
+        ),
+      );
       return;
     }
     await ref
@@ -107,6 +112,7 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
   Widget build(BuildContext context) {
     ref.listen<LogsState>(logsControllerProvider, (prev, next) {
       if (prev?.analysis != next.analysis && next.analysis != null) {
+        _rawInputController.clear();
         if (_approvedRedactedController.text != next.analysis!.redactedText) {
           _approvedRedactedController.text = next.analysis!.redactedText;
         }
@@ -137,9 +143,9 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
               const SizedBox(height: 6),
               const StatusBanner(
                 severity: AppBannerSeverity.info,
-                title: 'Synthetic logs only — privacy enforced',
+                title: 'Use synthetic logs only',
                 message:
-                    'Passwords, API keys, tokens, emails, IPs, and hostnames are redacted before any external call. You inspect and approve the redacted text first; raw uploads are discarded immediately.',
+                    'InfraAssist sends the raw log to its server for redaction. Check the preview for any remaining sensitive details. AI analysis starts only after you approve it.',
               ),
               if (state.lastNotice != null) ...[
                 const SizedBox(height: 10),
@@ -304,12 +310,18 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                       const SizedBox(height: 12),
                       TextField(
                         controller: _rawInputController,
+                        readOnly: state.isRedacting || state.isTroubleshooting,
+                        autocorrect: false,
+                        enableSuggestions: false,
+                        onChanged: (_) {
+                          if (analysis != null) controller.discardDraft();
+                        },
                         minLines: 4,
                         maxLines: 8,
                         decoration: const InputDecoration(
                           labelText: 'Synthetic log snippet',
                           hintText:
-                              'Paste synthetic .log/.txt lines here to inspect redactions locally before any AI call.',
+                              'Paste synthetic log lines to preview redactions before AI analysis.',
                           border: OutlineInputBorder(),
                         ),
                       ),
@@ -335,7 +347,7 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                             label: Text(
                               state.isRedacting
                                   ? 'Extracting & redacting...'
-                                  : 'Redact & Extract Signals (Local Only)',
+                                  : 'Redact and preview',
                             ),
                           ),
                         ],
@@ -425,20 +437,24 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                         const SizedBox(height: 12),
                         TextField(
                           controller: _approvedRedactedController,
+                          readOnly: state.isTroubleshooting,
+                          autocorrect: false,
+                          enableSuggestions: false,
                           minLines: 6,
                           maxLines: 12,
                           style: theme.textTheme.bodySmall?.copyWith(
                             fontFamily: 'monospace',
                           ),
                           decoration: const InputDecoration(
-                            labelText:
-                                'Redacted text pending your approval (re-sanitized defensively on submit)',
+                            labelText: 'Review and edit the redacted log',
                             border: OutlineInputBorder(),
                           ),
                         ),
                         const SizedBox(height: 10),
                         TextField(
                           controller: _userQuestionController,
+                          readOnly: state.isTroubleshooting,
+                          maxLength: 1000,
                           decoration: const InputDecoration(
                             labelText: 'Optional question or focus',
                             hintText:
@@ -457,7 +473,8 @@ class _LogsScreenState extends ConsumerState<LogsScreen> {
                           alignment: WrapAlignment.end,
                           children: [
                             FilledButton.icon(
-                              onPressed: state.isTroubleshooting
+                              onPressed:
+                                  state.isTroubleshooting || state.isRedacting
                                   ? null
                                   : () => unawaited(_approveAndTroubleshoot()),
                               icon: const Icon(Icons.verified_user_outlined),

@@ -42,6 +42,16 @@ void main() {
   );
 
   group('SseStreamParser', () {
+    test('handles CRLF split exactly at packet boundaries', () async {
+      final bytes = utf8.encode(
+        'event: token\r\ndata: {"text":"café"}\r\n\r\n',
+      );
+      final events = await SseStreamParser.transform(
+        Stream.fromIterable(bytes.map((b) => <int>[b])),
+      ).toList();
+      expect(events.single.event, 'token');
+      expect(events.single.data['text'], 'café');
+    });
     test('parses SSE events across split chunks and CRLF framing', () async {
       final controller = StreamController<List<int>>();
       final eventsFuture = SseStreamParser.transform(
@@ -68,6 +78,28 @@ void main() {
   });
 
   group('Password reset redirect helper', () {
+    test(
+      'email signup returns to the app without leaking old URL parameters',
+      () {
+        expect(
+          buildConfirmationRedirectUrl(
+            overrideIsWeb: true,
+            baseUri: Uri.parse(
+              'https://infraassist.web.app:8443/signup?code=old#type=recovery',
+            ),
+          ),
+          'https://infraassist.web.app:8443/',
+        );
+        expect(
+          buildConfirmationRedirectUrl(overrideIsWeb: false),
+          'io.infraassist.app://confirm-email',
+        );
+        expect(
+          buildConfirmationRedirectUrl(overrideIsWeb: false),
+          isNot(buildPasswordResetRedirectUrl(overrideIsWeb: false)),
+        );
+      },
+    );
     test(
       'uses HTTPS web origin on Web and custom scheme deep link on Android',
       () {

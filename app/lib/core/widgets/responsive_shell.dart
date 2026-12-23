@@ -91,17 +91,32 @@ class ResponsiveShell extends ConsumerWidget {
 
         return Scaffold(
           appBar: AppBar(
-            title: const Row(
+            title: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.dns_rounded, size: 22),
-                SizedBox(width: 8),
-                Flexible(
+                Icon(
+                  Icons.dns_rounded,
+                  size: 26,
+                  color: Theme.of(context).colorScheme.primary,
+                ),
+                const SizedBox(width: 10),
+                const Flexible(
                   child: Text('InfraAssist', overflow: TextOverflow.ellipsis),
                 ),
               ],
             ),
             actions: [
+              if (authState.profileError != null)
+                IconButton(
+                  tooltip: 'Profile unavailable. Retry connection',
+                  icon: Icon(
+                    Icons.cloud_off_outlined,
+                    color: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: () => ref
+                      .read(authControllerProvider.notifier)
+                      .refreshProfile(),
+                ),
               if (isWide)
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 8),
@@ -129,8 +144,17 @@ class ResponsiveShell extends ConsumerWidget {
               ),
               IconButton(
                 tooltip: 'Sign out',
-                onPressed: () =>
-                    ref.read(authControllerProvider.notifier).signOut(),
+                onPressed: () async {
+                  try {
+                    await ref.read(authControllerProvider.notifier).signOut();
+                  } catch (err) {
+                    if (context.mounted) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        SnackBar(content: Text(formatAuthError(err))),
+                      );
+                    }
+                  }
+                },
                 icon: const Icon(Icons.logout_rounded),
               ),
               const SizedBox(width: 4),
@@ -142,6 +166,7 @@ class ResponsiveShell extends ConsumerWidget {
                     children: [
                       FocusTraversalGroup(
                         child: NavigationRail(
+                          scrollable: true,
                           selectedIndex: selectedIndex,
                           labelType: NavigationRailLabelType.all,
                           onDestinationSelected: (idx) =>
@@ -162,6 +187,8 @@ class ResponsiveShell extends ConsumerWidget {
                 : child,
           ),
           bottomNavigationBar: isWide
+              ? null
+              : MediaQuery.viewInsetsOf(context).bottom > 0
               ? null
               : NavigationBar(
                   selectedIndex: selectedIndex,
