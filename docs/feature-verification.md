@@ -31,6 +31,8 @@ Both runs used the local evaluation runner with the live index and Gemini, witho
 
 ### Live and device checks
 
+The final spot check reproduced intermittent overload on EQ-17 even after an earlier successful answer. If the provider fails before emitting text, the chat API now offers up to three documents from the current authorized search alongside the retryable error. The error remains visible in history. The [stream tests](../server/tests/groundedChat.test.ts) exercise this path and prevent attaching sources to incomplete instructions and safety blocks.
+
 After the retry update was deployed, six out of seven selected Render API requests completed on the first client attempt. EQ-25, EQ-03, EQ-01, EQ-02, EQ-11 and EQ-15 included their expected source. EQ-17 returned an upstream error in the stream, then answered with its expected source on a separate request in 8.69 seconds. This is a targeted verification, not a clean 30-question run. The approved synthetic log returned an answer with eight citations. New evaluation runs now count provider errors separately without automatically labelling them as unsupported inferences. Archived data has not been rewritten.
 
 The final local checks included 68 server tests, 7 live access-control tests, 34 Flutter tests and one fixture-based Flutter integration test. The web assets were checked against the local release build. The APK passed Android signature verification. The AAB has a self-signed Android upload signature and no timestamp. Play has not validated the upload key.

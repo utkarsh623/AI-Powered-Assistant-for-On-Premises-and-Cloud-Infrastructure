@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv } from '../config/env.js';
 import {
   type AnswerStatus,
+  sourceReference,
   verifyCitationsAndAnswer,
   type VerifiedCitation,
 } from '../rag/citationVerifier.js';
@@ -368,9 +369,28 @@ export class GroundedChatResponder implements ChatResponder {
         return;
       }
 
+      // Offer independent reading only when generation never started. A
+      // partial command or a safety block must never gain apparent support.
+      const reading: VerifiedCitation[] = [];
+      if (
+        input.mode === 'rag' &&
+        !rawAnswer.trim() &&
+        !injectionCheck.hasInjectionAttempt &&
+        genErr.retryable &&
+        ['upstream_error', 'timeout', 'quota_exceeded'].includes(genErr.kind)
+      ) {
+        for (const source of sources) {
+          if (reading.some((item) => item.documentId === source.documentId)) continue;
+          reading.push(sourceReference(source, reading.length + 1));
+          if (reading.length === 3) break;
+        }
+      }
+      const message = reading.length
+        ? `${genErr.message} No AI answer was generated. You can open the matching documents below.`
+        : genErr.message;
       const errorContent = rawAnswer.trim()
-        ? `${rawAnswer.trim()}\n\n[Error: ${genErr.message}]`
-        : `[Error: ${genErr.message}]`;
+        ? `${rawAnswer.trim()}\n\n[Error: ${message}]`
+        : `[Error: ${message}]`;
 
       const messageId = await this.persistAssistantMessage({
         userClient: input.userClient,
@@ -381,12 +401,23 @@ export class GroundedChatResponder implements ChatResponder {
         latencyMs,
         model: this.answerProvider.modelName,
         citationsVerified: false,
-        verifiedCitations: [],
+        verifiedCitations: reading,
       });
 
+      if (reading.length) {
+        input.emitEvent('citations', {
+          messageId,
+          citations: reading,
+          citationsVerified: false,
+          invalidCitationsRemoved: [],
+          inventedUrlsRemoved: [],
+          versionWarnings,
+          evidenceScore,
+        });
+      }
       input.emitEvent('error', {
         code: mapGenerationErrorCode(genErr.kind),
-        message: genErr.message,
+        message,
         retryable: genErr.retryable,
         messageId,
       });

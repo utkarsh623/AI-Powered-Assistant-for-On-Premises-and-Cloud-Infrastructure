@@ -16,6 +16,22 @@ export interface VerifiedCitation {
   score: number;
 }
 
+export function sourceReference(binding: SourceBinding, rank: number): VerifiedCitation {
+  return {
+    citationLabel: binding.label,
+    chunkId: binding.chunkId,
+    documentId: binding.documentId,
+    documentTitle: binding.documentTitle,
+    sourceUrl: binding.sourceUrl,
+    product: binding.product,
+    version: binding.version,
+    headingPath: binding.headingPath,
+    retrievedAt: binding.retrievedAt,
+    rank,
+    score: binding.score,
+  };
+}
+
 export interface CitationVerificationResult {
   status: AnswerStatus;
   sanitizedContent: string;
@@ -134,19 +150,7 @@ export function verifyCitationsAndAnswer(params: {
           keptTokens.push(label);
           if (!seenValidLabels.has(label)) {
             seenValidLabels.add(label);
-            validInOrder.push({
-              citationLabel: binding.label,
-              chunkId: binding.chunkId,
-              documentId: binding.documentId,
-              documentTitle: binding.documentTitle,
-              sourceUrl: binding.sourceUrl,
-              product: binding.product,
-              version: binding.version,
-              headingPath: binding.headingPath,
-              retrievedAt: binding.retrievedAt,
-              rank: validInOrder.length + 1,
-              score: binding.score,
-            });
+            validInOrder.push(sourceReference(binding, validInOrder.length + 1));
           }
         } else if (!invalidSet.has(label)) {
           invalidSet.add(label);

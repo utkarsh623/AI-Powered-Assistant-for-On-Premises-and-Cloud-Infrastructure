@@ -726,7 +726,7 @@ describe('Phase 6 Grounded Answers', () => {
       versionWarnings: [],
     }));
 
-    let behavior: 'quota' | 'timeout' | 'ok' = 'quota';
+    let behavior: 'quota' | 'timeout' | 'partial' | 'blocked' | 'ok' = 'quota';
     const responder = new GroundedChatResponder({
       env: testEnv,
       retriever: { retrieve: retrieveSpy },
@@ -740,6 +740,13 @@ describe('Phase 6 Grounded Answers', () => {
           }
           if (behavior === 'timeout') {
             throw new AnswerGenerationError('timeout', 'Model timed out', { retryable: true });
+          }
+          if (behavior === 'blocked') {
+            throw new AnswerGenerationError('safety_blocked', 'Blocked');
+          }
+          if (behavior === 'partial') {
+            yield { type: 'delta', text: 'Partial answer' };
+            throw new AnswerGenerationError('upstream_error', 'Unavailable', { retryable: true });
           }
           yield {
             type: 'delta',
@@ -771,6 +778,27 @@ describe('Phase 6 Grounded Answers', () => {
     const timeoutErr = parseSseEvents(timeoutRes.text).find((e) => e.event === 'error')?.data;
     expect(timeoutErr?.code).toBe('UPSTREAM_TIMEOUT');
     expect(store.messages.at(-1)?.status).toBe('error');
+    const events = parseSseEvents(timeoutRes.text);
+    expect(events.at(-1)?.event).toBe('error');
+    expect(events.at(-2)?.event).toBe('citations');
+    const reading = events.at(-2)?.data;
+    expect(reading?.citationsVerified).toBe(false);
+    expect(reading?.citations).toEqual(
+      expect.arrayContaining([expect.objectContaining({ chunkId: chunks[0]!.chunkId })])
+    );
+    expect(reading?.citations).not.toEqual(
+      expect.arrayContaining([expect.objectContaining({ content: expect.anything() })])
+    );
+    for (const failure of ['partial', 'blocked'] as const) {
+      behavior = failure;
+      const res = await request(app)
+        .post('/api/v1/chat')
+        .set('Authorization', 'Bearer token-user')
+        .send({ question: 'How do I check DNS forwarders on Windows Server 2022?' });
+      const stream = parseSseEvents(res.text);
+      expect(stream.at(-1)?.event).toBe('error');
+      expect(stream.some((event) => event.event === 'citations')).toBe(false);
+    }
 
     // Admin-only llm_only mode: forbidden for normal user, succeeds for admin without calling retriever
     behavior = 'ok';

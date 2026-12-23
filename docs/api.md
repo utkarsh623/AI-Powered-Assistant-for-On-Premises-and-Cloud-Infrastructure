@@ -59,6 +59,8 @@ Every error response includes `X-Request-Id` and a consistent JSON body (raw dat
     4. `event: done` -> `{ messageId, conversationId, mode, status, model, latencyMs, citationsVerified, content, citations, versionWarnings }` *(where `status` is `answered | needs_more_info | insufficient_evidence`)*
     5. `event: error` *(on timeout/quota/safety interruption)* -> `{ code, message, retryable, messageId? }`
 
+If the provider is unavailable before any answer text arrives, the RAG stream can emit a `citations` event with up to three distinct documents before the terminal `error`. These are related reading suggestions with `citationsVerified: false`. They never indicate a successful answer. No suggestions are attached to partial output or safety blocks.
+
 ### Conversation History, Feedback & Source Citations
 - **`GET /api/v1/conversations`** — Lists caller's conversations (`limit <= 100`, `offset >= 0`).
 - **`PATCH /api/v1/conversations/:id`** — Renames caller's conversation (`{ title }`).
