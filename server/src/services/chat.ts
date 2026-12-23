@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
+import type { ConversationTurn } from '../rag/prompts.js';
 import { featureNotEnabled } from '../utils/errors.js';
 
 export interface ChatStreamInput {
@@ -7,6 +8,7 @@ export interface ChatStreamInput {
   question: string;
   conversationId: string;
   userMessageId: string;
+  history?: readonly ConversationTurn[];
   productFilter?: string;
   versionFilter?: string;
   mode: 'rag' | 'llm_only';

@@ -1,3 +1,4 @@
+import { fakeChatRpc } from './helpers/chatRpc.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -64,6 +65,7 @@ function createMultiUserStubFactory(quotaCountByUser?: Map<string, number>): Sup
           };
         },
       },
+      rpc: fakeChatRpc(actorId),
       from(table: string) {
         let mode: 'select' | 'insert' | 'update' = 'select';
         let countOnly = false;

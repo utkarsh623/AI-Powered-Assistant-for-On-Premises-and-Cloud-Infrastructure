@@ -1,3 +1,4 @@
+import { fakeChatRpc } from './helpers/chatRpc.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { Writable } from 'node:stream';
@@ -474,6 +475,7 @@ function buildFakeClient(
         return { data: { user }, error: null };
       },
     },
+    rpc: fakeChatRpc(actingUserId),
     from(table: keyof MemoryStore) {
       return createTableQuery(table);
     },

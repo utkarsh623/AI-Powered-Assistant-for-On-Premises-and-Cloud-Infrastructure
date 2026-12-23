@@ -1,3 +1,4 @@
+import { fakeChatRpc } from './helpers/chatRpc.js';
 import type { GoogleGenAI } from '@google/genai';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import request from 'supertest';
@@ -200,6 +201,7 @@ function createChatFakeFactory(store: ChatMemoryStore) {
             : { data: { user: null }, error: { message: 'Bad token' } };
         },
       },
+      rpc: fakeChatRpc(actingUserId),
       from(table: keyof ChatMemoryStore) {
         return query(table);
       },
@@ -375,6 +377,34 @@ describe('Phase 6 Grounded Answers', () => {
     }
     expect(capturedErr).toBeInstanceOf(AnswerGenerationError);
     expect((capturedErr as AnswerGenerationError).kind).toBe('safety_blocked');
+  });
+
+  it('preserves documented WinRM identifiers only in commands, never as arbitrary links', () => {
+    const uri = 'http://schemas.microsoft.com/wbem/wsman/1/config';
+    const sources = bindSources(makeSampleChunks());
+    sources[0]!.content = 'Verify the configuration:\nWinrm get ' + uri;
+    const verify = (rawAnswer: string) =>
+      verifyCitationsAndAnswer({ mode: 'rag', sources, rawAnswer });
+    for (const command of [
+      '`winrm get ' + uri + '`',
+      '```powershell\nWinrm get ' + uri + '\n```',
+    ]) {
+      const result = verify('Check the configuration [S1].\n' + command);
+      expect(result.citationsVerified).toBe(true);
+      expect(result.sanitizedContent).toContain(command);
+    }
+    for (const bad of [
+      uri,
+      '[open](' + uri + ')',
+      '`winrm get ' + uri + '/other`',
+      '`winrm enumerate ' + uri + '`',
+      '`winrm get ' + uri + '?extra=true`',
+      sources[0]!.sourceUrl + '/invented',
+    ]) {
+      const result = verify('[S1] ' + bad);
+      expect(result.citationsVerified).toBe(false);
+      expect(result.inventedUrlsRemoved.length).toBeGreaterThan(0);
+    }
   });
 
   it('strips invalid citations and invented URLs while preserving code indentation', () => {

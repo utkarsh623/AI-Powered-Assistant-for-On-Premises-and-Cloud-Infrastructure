@@ -25,7 +25,7 @@ function getUtcDayKey(now: Date): string {
   return getUtcDayStartIso(now).slice(0, 10);
 }
 
-function getEphemeralQuotaCount(userId: string | undefined, now: Date): number {
+export function getEphemeralQuotaCount(userId: string | undefined, now: Date = new Date()): number {
   if (!userId) return 0;
   const entry = ephemeralQuotaUsage.get(userId);
   if (!entry) return 0;

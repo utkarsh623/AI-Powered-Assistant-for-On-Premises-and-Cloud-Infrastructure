@@ -28,7 +28,7 @@ export interface CitationVerificationResult {
 
 const CITATION_GROUP_RE = /\[(\s*S\d+(?:\s*,\s*S\d+)*\s*)\]/gi;
 const MARKDOWN_LINK_RE = /\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/gi;
-const BARE_URL_RE = /\bhttps?:\/\/[^\s<>"')\]]+/gi;
+const BARE_URL_RE = /\bhttps?:\/\/[^\s<>"')\]`]+/gi;
 const LEAK_MARKERS = [
   'STRICT GROUNDING & SECURITY RULES',
   '<retrieved_sources>',
@@ -36,13 +36,42 @@ const LEAK_MARKERS = [
 ];
 
 function normalizeUrlForAllowCheck(url: string): string {
-  return url.trim().replace(/\/+$/, '').split('#')[0] ?? url.trim();
+  return (url.trim().split('#')[0] ?? '').replace(/\/+$/, '');
 }
 
 function isUrlAllowed(url: string, allowedNormalizedUrls: readonly string[]): boolean {
   const candidate = normalizeUrlForAllowCheck(url);
-  return allowedNormalizedUrls.some(
-    (allowed) => candidate === allowed || candidate.startsWith(`${allowed}/`)
+  return allowedNormalizedUrls.includes(candidate);
+}
+
+// WinRM accepts WS-Management resource identifiers as command arguments. Only
+// preserve the documented command inside code, never allow a whole host.
+function isDocumentedWinRmArgument(
+  text: string,
+  offset: number,
+  uri: string,
+  sources: readonly SourceBinding[]
+): boolean {
+  if (!/^http:\/\/schemas\.microsoft\.com\/wbem\/wsman\/1\/config(?:\/[a-zA-Z0-9_-]+)*$/.test(uri))
+    return false;
+  const prefix = text.slice(0, offset);
+  const suffix = text.slice(offset + uri.length);
+  const inline = /`winrm[ \t]+(get|enumerate)[ \t]+$/i.exec(prefix);
+  const fenced = /(?:^|\n)[ \t]*winrm[ \t]+(get|enumerate)[ \t]+$/i.exec(prefix);
+  const inSpan = inline && suffix.startsWith('`');
+  const inBlock =
+    fenced &&
+    /^[ \t]*(?:\r?\n|$)/.test(suffix) &&
+    (prefix.match(/^[ \t]*```/gm)?.length ?? 0) % 2 === 1;
+  if (!inSpan && !inBlock) return false;
+  const verb = (inline ?? fenced)?.[1]?.toLowerCase();
+  return sources.some((source) =>
+    source.content.split(/\r?\n/).some((line) => {
+      const documented = /^winrm\s+(get|enumerate)\s+(\S+)$/i.exec(
+        line.trim().replace(/^`|`$/g, '')
+      );
+      return documented?.[1]?.toLowerCase() === verb && documented?.[2] === uri;
+    })
   );
 }
 
@@ -148,10 +177,13 @@ export function verifyCitationsAndAnswer(params: {
       return label;
     });
 
-    sanitized = sanitized.replace(BARE_URL_RE, (url) => {
+    sanitized = sanitized.replace(BARE_URL_RE, (url: string, offset: number, text: string) => {
       const cleaned = url.replace(/[.,;:]+$/, '');
       const trailingPunct = url.slice(cleaned.length);
-      if (isUrlAllowed(cleaned, allowedUrls)) {
+      if (
+        isUrlAllowed(cleaned, allowedUrls) ||
+        isDocumentedWinRmArgument(text, offset, cleaned, params.sources)
+      ) {
         return url;
       }
       if (!inventedSet.has(cleaned)) {

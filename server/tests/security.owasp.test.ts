@@ -1,3 +1,4 @@
+import { fakeChatRpc } from './helpers/chatRpc.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -71,6 +72,7 @@ function createSecurityStubFactory(options?: {
           return { data: { user: null }, error: { message: 'Invalid JWT' } };
         },
       },
+      rpc: fakeChatRpc(actorId),
       from(table: string) {
         let countOnly = false;
         let eqId: string | undefined;

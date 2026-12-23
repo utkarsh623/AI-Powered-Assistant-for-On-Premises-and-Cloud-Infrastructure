@@ -15,7 +15,6 @@ import {
   buildInsufficientEvidenceResponse,
   buildLlmOnlyUserPrompt,
   buildNeedsMoreInfoResponse,
-  type ConversationTurn,
   detectPromptInjection,
   GROUNDED_SYSTEM_PROMPT,
   LLM_ONLY_SYSTEM_PROMPT,
@@ -28,13 +27,6 @@ import { mapSupabaseError } from '../utils/errors.js';
 
 export interface RetrieverLike {
   retrieve(input: RetrieveInput): Promise<RetrievalResult>;
-}
-
-interface StoredHistoryRow {
-  id: string;
-  role: 'user' | 'assistant';
-  content: string;
-  status: string;
 }
 
 function mapGenerationErrorCode(kind: AnswerGenerationError['kind']): string {
@@ -82,29 +74,6 @@ export class GroundedChatResponder implements ChatResponder {
     });
   }
 
-  private async loadRecentHistory(
-    userClient: SupabaseClient,
-    conversationId: string,
-    currentUserMessageId: string
-  ): Promise<ConversationTurn[]> {
-    const { data, error } = await userClient
-      .from('messages')
-      .select('id, role, content, status')
-      .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
-      .limit(20);
-
-    if (error || !data) {
-      return [];
-    }
-
-    const rows = data as StoredHistoryRow[];
-    return rows
-      .filter((row) => row.id !== currentUserMessageId && row.status !== 'error')
-      .slice(-6)
-      .map((row) => ({ role: row.role, content: row.content }));
-  }
-
   private async persistAssistantMessage(params: {
     userClient: SupabaseClient;
     conversationId: string;
@@ -116,45 +85,25 @@ export class GroundedChatResponder implements ChatResponder {
     citationsVerified: boolean;
     verifiedCitations: readonly VerifiedCitation[];
   }): Promise<string> {
-    const { data: insertedMsg, error: msgError } = await params.userClient
-      .from('messages')
-      .insert({
-        conversation_id: params.conversationId,
-        role: 'assistant',
-        mode: params.mode,
-        status: params.status,
-        content: params.content,
-        latency_ms: Math.max(0, Math.round(params.latencyMs)),
-        model: params.model,
-        citations_verified: params.citationsVerified,
-      })
-      .select('id')
-      .single();
-
-    if (msgError || !insertedMsg) {
-      throw mapSupabaseError(msgError ?? { message: 'Failed to persist assistant message' });
-    }
-
-    const messageId = insertedMsg.id as string;
-
-    if (params.verifiedCitations.length > 0) {
-      const citationRows = params.verifiedCitations.map((c) => ({
-        message_id: messageId,
+    const { data, error } = await params.userClient.rpc('save_chat_answer', {
+      p_conversation_id: params.conversationId,
+      p_mode: params.mode,
+      p_status: params.status,
+      p_content: params.content,
+      p_latency_ms: Math.max(0, Math.round(params.latencyMs)),
+      p_model: params.model,
+      p_verified: params.citationsVerified,
+      p_citations: params.verifiedCitations.map((c) => ({
         chunk_id: c.chunkId,
         citation_label: c.citationLabel,
         rank: c.rank,
         score: c.score,
-      }));
-      const { error: citError } = await params.userClient
-        .from('message_citations')
-        .insert(citationRows);
-
-      if (citError) {
-        throw mapSupabaseError(citError);
-      }
+      })),
+    });
+    if (error || typeof data !== 'string') {
+      throw mapSupabaseError(error ?? { message: 'Failed to save chat answer' });
     }
-
-    return messageId;
+    return data;
   }
 
   private async emitDeterministicResult(params: {
@@ -210,11 +159,7 @@ export class GroundedChatResponder implements ChatResponder {
 
   public async streamAnswer(input: ChatStreamInput): Promise<void> {
     const startedAt = Date.now();
-    const history = await this.loadRecentHistory(
-      input.userClient,
-      input.conversationId,
-      input.userMessageId
-    );
+    const history = input.history ?? [];
 
     const injectionCheck = detectPromptInjection(input.question);
     const signals = analyzeQuery(input.question, {

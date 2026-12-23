@@ -38,6 +38,8 @@ flutter build web --no-pub
 ```
 
 ## 4. Supabase Migrations & Live RLS Tests (`/supabase` & `/server`)
+
+Apply `20261223012000_chat_turns.sql` before deploying the API. Chat uses `begin_chat_turn` for quota checks, recent context and the question, and `save_chat_answer` to save the reply with its citations. Both functions run with the signed-in user's permissions. From `server`, run `npm run test:rls -- tests/chatTurns.integration.test.ts` to check isolation, concurrent quota use and rollback. This test creates and removes two temporary users.
 Once your free Supabase project is created and `server/.env` is populated with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`:
 
 ```powershell
@@ -99,7 +101,7 @@ Add these **Redirect URLs** in **Supabase Dashboard -> Authentication -> URL Con
 - Production Web: `https://<your-firebase-site>.web.app/` and `https://<your-firebase-site>.web.app/auth/update-password`
 - Android deep links: `io.infraassist.app://confirm-email` and `io.infraassist.app://reset-password`
 
-Use the production web root as the Site URL. Keep the Supabase confirmation URL in the email templates so the service can verify the link before redirecting. Signup and resend use the web root. Only a verified recovery session opens the password update screen. Changes to `supabase/config.jsonc` cover local development. Verify the hosted allowlist separately.
+Use the production web root as the Site URL. Keep the Supabase confirmation URL in the email templates so the service can verify the link before redirecting. Web signup and resend use the web root. Android signup and resend use `io.infraassist.app://confirm-email`. Only a verified recovery session opens the password update screen. Verify both Android URLs in the hosted allowlist. A missing confirmation URL can send Android users to the website even if the installed app handles the link. Keep existing production redirects when adding an entry.
 
 Run tests and platform builds:
 ```powershell

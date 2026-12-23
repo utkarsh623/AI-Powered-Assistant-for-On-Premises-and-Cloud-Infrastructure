@@ -1,3 +1,4 @@
+import { fakeChatRpc } from './helpers/chatRpc.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -119,9 +120,9 @@ function createStatefulSupabaseFactory(): SupabaseClientFactory {
           };
         },
       },
-      async rpc(fnName: string, params: Record<string, unknown>) {
+      async rpc(this: SupabaseClient, fnName: string, params: Record<string, unknown>) {
         if (fnName !== 'hybrid_search') {
-          return { data: [], error: null };
+          return fakeChatRpc(actorId).call(this, fnName, params);
         }
         const productFilter = params.filter_product as string | null;
         const limit = Number(params.match_count ?? 5);

@@ -4,8 +4,14 @@ import type { AppEnv } from '../config/env.js';
 import { getAuthContext } from '../middleware/auth.js';
 import type { chatRequestSchema } from '../schemas/api.js';
 import type { ChatResponder } from '../services/chat.js';
-import { assertWithinDailyQuota } from '../services/quota.js';
-import { featureNotEnabled, forbidden, mapSupabaseError, notFound } from '../utils/errors.js';
+import { getEphemeralQuotaCount } from '../services/quota.js';
+import {
+  featureNotEnabled,
+  forbidden,
+  mapSupabaseError,
+  notFound,
+  quotaExceeded,
+} from '../utils/errors.js';
 
 type ChatBody = z.infer<typeof chatRequestSchema>;
 
@@ -34,68 +40,33 @@ export function createChatController(env: AppEnv, chatResponder: ChatResponder) 
       throw forbidden('llm_only mode is restricted to administrators');
     }
 
-    await assertWithinDailyQuota(
-      auth.userClient,
-      env.DAILY_QUESTION_LIMIT,
-      new Date(),
-      auth.userId
-    );
-
     if (!chatResponder.isConfigured) {
       throw featureNotEnabled(
         'Grounded answer generation is scheduled for Phase 6 and is not configured yet.'
       );
     }
 
-    let conversationId = body.conversationId;
-    if (conversationId) {
-      const { data: existing, error: lookupError } = await auth.userClient
-        .from('conversations')
-        .select('id')
-        .eq('id', conversationId)
-        .maybeSingle();
-
-      if (lookupError) {
-        throw mapSupabaseError(lookupError);
-      }
-      if (!existing) {
-        throw notFound('Conversation not found');
-      }
-    } else {
-      const { data: created, error: createError } = await auth.userClient
-        .from('conversations')
-        .insert({
-          user_id: auth.userId,
-          title: deriveConversationTitle(body.question),
-          product_filter: body.productFilter ?? null,
-          version_filter: body.versionFilter ?? null,
-        })
-        .select('id')
-        .single();
-
-      if (createError || !created) {
-        throw mapSupabaseError(createError ?? { message: 'Failed to create conversation' });
-      }
-      conversationId = created.id as string;
+    const { data: turn, error } = await auth.userClient.rpc('begin_chat_turn', {
+      p_conversation_id: body.conversationId ?? null,
+      p_title: deriveConversationTitle(body.question),
+      p_question: body.question,
+      p_mode: body.mode,
+      p_product: body.productFilter ?? null,
+      p_version: body.versionFilter ?? null,
+      p_limit: env.DAILY_QUESTION_LIMIT - getEphemeralQuotaCount(auth.userId),
+    });
+    if (error) throw mapSupabaseError(error);
+    if (turn?.status === 'quota_exceeded') throw quotaExceeded(env.DAILY_QUESTION_LIMIT);
+    if (turn?.status === 'not_found') throw notFound('Conversation not found');
+    if (
+      turn?.status !== 'ok' ||
+      !turn.conversationId ||
+      !turn.userMessageId ||
+      !Array.isArray(turn.history)
+    ) {
+      throw mapSupabaseError({ message: 'Failed to start chat turn' });
     }
-
-    const { data: userMessage, error: messageError } = await auth.userClient
-      .from('messages')
-      .insert({
-        conversation_id: conversationId,
-        role: 'user',
-        mode: body.mode,
-        status: 'answered',
-        content: body.question,
-      })
-      .select('id')
-      .single();
-
-    if (messageError || !userMessage) {
-      throw mapSupabaseError(messageError ?? { message: 'Failed to persist user message' });
-    }
-
-    const userMessageId = userMessage.id as string;
+    const { conversationId, userMessageId, history } = turn;
 
     res.status(200);
     res.setHeader('Content-Type', 'text/event-stream; charset=utf-8');
@@ -120,6 +91,7 @@ export function createChatController(env: AppEnv, chatResponder: ChatResponder) 
         question: body.question,
         conversationId,
         userMessageId,
+        history,
         ...(body.productFilter !== undefined ? { productFilter: body.productFilter } : {}),
         ...(body.versionFilter !== undefined ? { versionFilter: body.versionFilter } : {}),
         mode: body.mode,
