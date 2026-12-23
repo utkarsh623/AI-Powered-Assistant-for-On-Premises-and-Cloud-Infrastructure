@@ -171,7 +171,11 @@ $stamp = Get-Date -Format "yyyyMMdd-HHmm"
 
 ---
 
-### Account deletion and privacy
+### AI availability
+
+Interactive chat and approved log analysis use the configured Gemini model first. When the primary is `gemini-3.5-flash-lite`, a transient overload before the first token can use `gemini-3.1-flash-lite` on attempt two. Set `GEMINI_FALLBACK_MODEL=off` to disable the switch or specify an available replacement. Evaluation runs launched through the admin dashboard stay on one model. All generation attempts share a single deadline and a maximum of three calls. Once streaming has begun, a transient overload can restart once on the same model after discarding the draft. Safety blocks, rate limits and cancellations never trigger a switch. Watch terminal error events as well as HTTP errors.
+
+### Account deletion and privacy controls
 
 Deploy `supabase/functions/delete-account/index.ts` to the same project as Auth using `supabase functions deploy delete-account --project-ref <project-ref>` from the repository root. Keep JWT verification enabled. Database migrations alone do not deploy functions. Only the Edge Function uses the server-side service role. The app reauthenticates through Supabase Auth and never sends the password to Render.
 

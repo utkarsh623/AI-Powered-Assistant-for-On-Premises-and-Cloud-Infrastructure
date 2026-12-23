@@ -29,6 +29,8 @@ export class AnswerGenerationError extends Error {
 
 export interface GenerateAnswerRequest {
   onAttempt?: (model: string) => void;
+  /** Opt in only when the consumer can discard all previously streamed text. */
+  discardPartial?: () => void;
   systemInstruction: string;
   userPrompt: string;
   temperature?: number;
@@ -243,14 +245,17 @@ export class GeminiAnswerProvider implements AnswerProvider {
 
     let hasContent = false;
     let emittedDelta = false;
+    let restartedModel: string | undefined;
     const maxAttempts = 3;
 
     try {
       const params = this.buildGenerateParams(req, combinedController.signal);
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         let lastFinishReason: string | undefined;
+        const model =
+          restartedModel ??
+          (attempt === 2 && this.fallbackModel ? this.fallbackModel : this.modelName);
         try {
-          const model = attempt === 2 && this.fallbackModel ? this.fallbackModel : this.modelName;
           req.onAttempt?.(model);
           const stream = await this.client.models.generateContentStream({ ...params, model });
 
@@ -321,14 +326,27 @@ export class GeminiAnswerProvider implements AnswerProvider {
             );
           if (
             attempt < maxAttempts &&
-            !emittedDelta &&
+            !restartedModel &&
+            (!emittedDelta || req.discardPartial) &&
             !timedOut &&
             !req.signal?.aborted &&
             isTransientUnavailable
           ) {
+            // A 503 can occur after tokens reached the UI. Discard that draft
+            // before a single fresh attempt on the same model. Never append
+            // another procedure to an unfinished command.
+            if (emittedDelta) {
+              req.discardPartial!();
+              restartedModel = model;
+              emittedDelta = false;
+              hasContent = false;
+            }
             // Keep retries within the original deadline. Spread callers out
             // during load spikes and stop waiting if the user presses Stop.
-            const base = attempt === 1 && this.fallbackModel ? 250 : 1_000 * 2 ** (attempt - 1);
+            const base =
+              attempt === 1 && this.fallbackModel && !restartedModel
+                ? 250
+                : 1_000 * 2 ** (attempt - 1);
             const delay = base + Math.floor(Math.random() * 500);
             try {
               await sleep(delay, undefined, { signal: combinedController.signal });

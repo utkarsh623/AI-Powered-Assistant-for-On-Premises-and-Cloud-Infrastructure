@@ -1,6 +1,6 @@
 {
-  "version": "1.2",
-  "description": "22 official infrastructure documents for InfraAssist demo scenarios",
+  "version": "1.3",
+  "description": "28 official infrastructure documents for InfraAssist demo scenarios",
   "documents": [
     {
       "id": "DOC-01",
@@ -199,6 +199,60 @@
       "docType": "html",
       "sourceUrl": "https://learn.microsoft.com/en-us/windows-server/networking/dns/configure-dns-forwarding",
       "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-23",
+      "title": "System requirements for Hyper-V on Windows Server",
+      "product": "Virtualization",
+      "version": "Windows Server 2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/host-hardware-requirements",
+      "scenario": "vda_registration_failure"
+    },
+    {
+      "id": "DOC-24",
+      "title": "Azure Bastion configuration settings",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/bastion/configuration-settings",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-25",
+      "title": "Azure Bastion network security group rules",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/bastion/bastion-nsg",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-26",
+      "title": "Manage network security groups and associations",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-27",
+      "title": "Manage Azure private endpoint DNS zone groups",
+      "product": "Azure",
+      "version": "current",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/cli/azure/network/private-endpoint/dns-zone-group",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-28",
+      "title": "Installation and configuration for Windows Remote Management",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/winrm/installation-and-configuration-for-windows-remote-management",
+      "scenario": "certificate_warning"
     }
   ]
 }

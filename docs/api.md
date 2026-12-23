@@ -61,6 +61,8 @@ Every error response includes `X-Request-Id` and a consistent JSON body (raw dat
 
 If the provider is unavailable before any answer text arrives, the RAG stream can emit a `citations` event with up to three distinct documents before the terminal `error`. These are related reading suggestions with `citationsVerified: false`. They never indicate a successful answer. No suggestions are attached to partial output or safety blocks.
 
+Treat streamed text as a draft. A transient interruption can emit a `citations` event with `restarting: true`, an empty `correctedContent` and no labels. Replace the draft immediately, even when the replacement is empty. The next tokens start a new attempt on the same model. Only the terminal `done` frame contains a completed answer. For generated answers, `model` identifies the actual model and `attempts` counts provider calls for this turn. Cached replies preserve model attribution and require zero generation attempts.
+
 ### Conversation History, Feedback & Source Citations
 - **`GET /api/v1/conversations`** — Lists caller's conversations (`limit <= 100`, `offset >= 0`).
 - **`PATCH /api/v1/conversations/:id`** — Renames caller's conversation (`{ title }`).

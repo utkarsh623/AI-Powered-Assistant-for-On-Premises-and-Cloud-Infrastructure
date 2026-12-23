@@ -253,6 +253,9 @@ export class SanitizingLogAnalyzerService implements LogAnalyzerService {
     let rawAnswer = '';
     try {
       for await (const evt of this.answerProvider.streamAnswer({
+        discardPartial: () => {
+          rawAnswer = '';
+        },
         onAttempt: (name) => {
           model = name;
         },

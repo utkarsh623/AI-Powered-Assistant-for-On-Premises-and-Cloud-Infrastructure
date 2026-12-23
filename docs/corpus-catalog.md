@@ -1,4 +1,4 @@
-# Curated Official Document Corpus (22 Verified Documents)
+# Curated Official Document Corpus (28 Verified Documents)
 
 This starter corpus spans **Windows Server, Azure, Citrix, Networking, and Virtualization**, covering all four thesis demonstration scenarios and setup prerequisites using verified HTTP 200 official URLs.
 
@@ -6,10 +6,10 @@ This starter corpus spans **Windows Server, Azure, Citrix, Networking, and Virtu
 
 | Demo Scenario | Covered By Document IDs |
 | :--- | :--- |
-| **1. DNS Resolution Failure** | `DOC-01`, `DOC-02`, `DOC-03`, `DOC-04`, `DOC-05`, `DOC-06`, `DOC-21`, `DOC-22` |
-| **2. Unreachable Service Endpoint** | `DOC-07`, `DOC-08`, `DOC-09`, `DOC-10`, `DOC-11`, `DOC-12`, `DOC-13`, `DOC-14` |
-| **3. Certificate Warning** | `DOC-15`, `DOC-16` |
-| **4. Virtual Desktop Registration Failure** | `DOC-17`, `DOC-18`, `DOC-19`, `DOC-20` |
+| **1. DNS Resolution Failure** | `DOC-01`, `DOC-02`, `DOC-03`, `DOC-04`, `DOC-05`, `DOC-06`, `DOC-21`, `DOC-22`, `DOC-27` |
+| **2. Unreachable Service Endpoint** | `DOC-07`, `DOC-08`, `DOC-09`, `DOC-10`, `DOC-11`, `DOC-12`, `DOC-13`, `DOC-14`, `DOC-24`, `DOC-25`, `DOC-26` |
+| **3. Certificate Warning** | `DOC-15`, `DOC-16`, `DOC-28` |
+| **4. Virtual Desktop Registration Failure** | `DOC-17`, `DOC-18`, `DOC-19`, `DOC-20`, `DOC-23` |
 
 ---
 
@@ -38,4 +38,10 @@ This starter corpus spans **Windows Server, Azure, Citrix, Networking, and Virtu
 | `DOC-19` | Install VDAs | Citrix | 2402 LTSR | HTML | Scenario 4: Setup prerequisites & ports | `https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/install-configure/install-vdas.html` |
 | `DOC-20` | Hyper-V Virtualization Overview | Virtualization | Windows Server 2022 | HTML | Scenario 4: Hypervisor VM prerequisites | `https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/overview` |
 | `DOC-21` | Install and Configure DNS Server on Windows Server | Windows Server | 2022 | HTML | DNS server setup and forwarding | `https://learn.microsoft.com/en-us/windows-server/networking/dns/quickstart-install-configure-dns-server` |
-| `DOC-22` | Set Up DNS Forwarding in Windows Server | Windows Server | 2022 | HTML | DNS server setup and forwarding | `https://learn.microsoft.com/en-us/windows-server/networking/dns/configure-dns-forwarding` |
+| `DOC-22`, `DOC-27` | Set Up DNS Forwarding in Windows Server | Windows Server | 2022 | HTML | DNS server setup and forwarding | `https://learn.microsoft.com/en-us/windows-server/networking/dns/configure-dns-forwarding` |
+| `DOC-23` | System requirements for Hyper-V on Windows Server | Virtualization | Windows Server 2022 | HTML | vda_registration_failure | `https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/host-hardware-requirements` |
+| `DOC-24` | Azure Bastion configuration settings | Azure | current | HTML | unreachable_service_endpoint | `https://learn.microsoft.com/en-us/azure/bastion/configuration-settings` |
+| `DOC-25` | Azure Bastion network security group rules | Azure | current | HTML | unreachable_service_endpoint | `https://learn.microsoft.com/en-us/azure/bastion/bastion-nsg` |
+| `DOC-26` | Manage network security groups and associations | Azure | current | HTML | unreachable_service_endpoint | `https://learn.microsoft.com/en-us/azure/virtual-network/manage-network-security-group` |
+| `DOC-27` | Manage Azure private endpoint DNS zone groups | Azure | current | HTML | dns_resolution_failure | `https://learn.microsoft.com/en-us/cli/azure/network/private-endpoint/dns-zone-group` |
+| `DOC-28` | Installation and configuration for Windows Remote Management | Windows Server | 2022 | HTML | certificate_warning | `https://learn.microsoft.com/en-us/windows/win32/winrm/installation-and-configuration-for-windows-remote-management` |

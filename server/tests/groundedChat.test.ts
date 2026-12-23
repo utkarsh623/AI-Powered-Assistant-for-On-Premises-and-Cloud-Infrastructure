@@ -997,6 +997,60 @@ describe('Phase 6 Grounded Answers', () => {
     expect(calls).toEqual([testEnv.GEMINI_CHAT_MODEL]);
   });
 
+  it('replaces a partial 503 draft exactly once without mixing commands or switching models', async () => {
+    const store = createChatStore();
+    const { factory } = createChatFakeFactory(store);
+    const calls: string[] = [];
+    const client = {
+      models: {
+        async *generateContentStream({ model }: { model: string }) {
+          calls.push(model);
+          if (calls.length === 1) {
+            yield { text: 'unfinished command' };
+            throw Object.assign(new Error('high demand'), { status: 503 });
+          }
+          yield { text: 'Check the forwarder [S1].', candidates: [{ finishReason: 'STOP' }] };
+        },
+      },
+    } as unknown as GoogleGenAI;
+    const app = createApp({
+      env: testEnv,
+      supabaseFactory: factory,
+      retriever: {
+        async retrieve({ query }) {
+          return {
+            mode: 'hybrid',
+            signals: analyzeQuery(query),
+            candidateCount: 2,
+            chunks: makeSampleChunks(),
+            totalTokens: 85,
+            duplicatesRemoved: 0,
+            evidenceScore: 0.9,
+            versionWarnings: [],
+          };
+        },
+      },
+      answerProvider: new GeminiAnswerProvider(testEnv, { client, fallbackModel: 'backup' }),
+    });
+    const response = await request(app)
+      .post('/api/v1/chat')
+      .set('Authorization', 'Bearer token-user')
+      .send({ question: 'How do I check DNS forwarders on Windows Server 2022?' });
+    const events = parseSseEvents(response.text);
+    expect(calls).toEqual([testEnv.GEMINI_CHAT_MODEL, testEnv.GEMINI_CHAT_MODEL]);
+    expect(events.find((e) => e.data.restarting)?.data).toMatchObject({
+      correctedContent: '',
+      citations: [],
+    });
+    expect(events.at(-1)?.data).toMatchObject({
+      attempts: 2,
+      content: 'Check the forwarder [S1].',
+      status: 'answered',
+    });
+    expect(store.messages.at(-1)?.content).toBe('Check the forwarder [S1].');
+    expect(store.messages).toHaveLength(2);
+  });
+
   it('respects the original deadline while waiting to retry a 503', async () => {
     let calls = 0;
     const client = {

@@ -329,6 +329,17 @@ export class GroundedChatResponder implements ChatResponder {
         input.emitEvent('token', { text: rawAnswer });
       } else {
         for await (const event of this.answerProvider.streamAnswer({
+          discardPartial: () => {
+            rawAnswer = '';
+            input.emitEvent('citations', {
+              correctedContent: '',
+              citations: [],
+              citationsVerified: false,
+              versionWarnings,
+              evidenceScore,
+              restarting: true,
+            });
+          },
           onAttempt: (name) => {
             model = name;
             attempts++;
