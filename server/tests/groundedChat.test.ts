@@ -478,7 +478,9 @@ describe('Phase 6 Grounded Answers', () => {
       },
       answerProvider: {
         modelName: 'test-model',
-        async *streamAnswer() {
+        async *streamAnswer(req) {
+          req.onAttempt?.('test-model');
+          req.onAttempt?.('backup');
           generations++;
           yield { type: 'delta', text: invalid ? 'Bad source [S99]' : 'Check the forwarder [S1].' };
           yield { type: 'done', finishReason: 'STOP' };
@@ -496,6 +498,10 @@ describe('Phase 6 Grounded Answers', () => {
     }
     const first = await ask();
     const second = await ask();
+    expect(first.model).toBe('backup');
+    expect(first.attempts).toBe(2);
+    expect(second.model).toBe('backup');
+    expect(second.attempts).toBe(0);
     expect(second.reused).toBe(true);
     expect(second.messageId).not.toBe(first.messageId);
     expect(second.citationsVerified).toBe(true);
@@ -938,6 +944,58 @@ describe('Phase 6 Grounded Answers', () => {
     expect((captured as AnswerGenerationError).kind).toBe('upstream_error');
     expect((captured as AnswerGenerationError).message).toMatch(/high demand/i);
   }, 12000);
+
+  it('uses the backup on overload with the same grounding and deadline', async () => {
+    const calls: Array<{ model: string; contents: string; config: object }> = [];
+    const client = {
+      models: {
+        async *generateContentStream(params: (typeof calls)[number]) {
+          calls.push(params);
+          if (calls.length === 1) throw Object.assign(new Error('overloaded'), { status: 503 });
+          yield { text: 'Verified [S1]', candidates: [{ finishReason: 'STOP' }] };
+        },
+      },
+    } as unknown as GoogleGenAI;
+    const provider = new GeminiAnswerProvider(testEnv, { client, fallbackModel: 'backup' });
+    const models: string[] = [];
+    for await (const event of provider.streamAnswer({
+      systemInstruction: 'ground',
+      userPrompt: 'question',
+      onAttempt: (m) => models.push(m),
+    })) {
+      if (event.type === 'delta') expect(event.text).toBe('Verified [S1]');
+    }
+    expect(models).toEqual([testEnv.GEMINI_CHAT_MODEL, 'backup']);
+    expect(calls.map((c) => c.model)).toEqual(models);
+    expect(calls[1]?.config).toBe(calls[0]?.config);
+    expect(calls[1]?.contents).toBe('question');
+  });
+
+  it.each(['safety', 'quota', 'partial'])('does not change models after %s', async (scenario) => {
+    const calls: string[] = [];
+    const client = {
+      models: {
+        async *generateContentStream() {
+          if (scenario === 'partial') yield { text: 'part' };
+          throw Object.assign(new Error(scenario === 'safety' ? 'safety block' : 'unavailable'), {
+            status: scenario === 'quota' ? 429 : 503,
+          });
+        },
+      },
+    } as unknown as GoogleGenAI;
+    const provider = new GeminiAnswerProvider(testEnv, { client, fallbackModel: 'backup' });
+    const consume = async () => {
+      for await (const _evt of provider.streamAnswer({
+        systemInstruction: 'ground',
+        userPrompt: 'q',
+        onAttempt: (m) => calls.push(m),
+      })) {
+        // consume the stream
+      }
+    };
+    await expect(consume()).rejects.toBeInstanceOf(AnswerGenerationError);
+    expect(calls).toEqual([testEnv.GEMINI_CHAT_MODEL]);
+  });
 
   it('respects the original deadline while waiting to retry a 503', async () => {
     let calls = 0;

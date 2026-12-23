@@ -28,6 +28,7 @@ export class AnswerGenerationError extends Error {
 }
 
 export interface GenerateAnswerRequest {
+  onAttempt?: (model: string) => void;
   systemInstruction: string;
   userPrompt: string;
   temperature?: number;
@@ -171,14 +172,23 @@ export class GeminiAnswerProvider implements AnswerProvider {
   public readonly modelName: string;
   private readonly defaultTimeoutMs: number;
   private readonly client: GoogleGenAI;
+  private readonly fallbackModel: string | undefined;
 
   constructor(
     env: Pick<AppEnv, 'GEMINI_API_KEY' | 'GEMINI_CHAT_MODEL'>,
-    options?: { client?: GoogleGenAI; defaultTimeoutMs?: number }
+    options?: { client?: GoogleGenAI; defaultTimeoutMs?: number; fallbackModel?: string }
   ) {
     this.modelName = env.GEMINI_CHAT_MODEL;
     this.defaultTimeoutMs = options?.defaultTimeoutMs ?? 45_000;
-    this.client = options?.client ?? new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+    this.fallbackModel =
+      options?.fallbackModel === this.modelName ? undefined : options?.fallbackModel;
+    // The outer loop owns the entire attempt budget, including model changes.
+    this.client =
+      options?.client ??
+      new GoogleGenAI({
+        apiKey: env.GEMINI_API_KEY,
+        httpOptions: { retryOptions: { attempts: 1 } },
+      });
   }
 
   /**
@@ -240,7 +250,9 @@ export class GeminiAnswerProvider implements AnswerProvider {
       for (let attempt = 1; attempt <= maxAttempts; attempt += 1) {
         let lastFinishReason: string | undefined;
         try {
-          const stream = await this.client.models.generateContentStream(params);
+          const model = attempt === 2 && this.fallbackModel ? this.fallbackModel : this.modelName;
+          req.onAttempt?.(model);
+          const stream = await this.client.models.generateContentStream({ ...params, model });
 
           for await (const chunk of stream) {
             if (combinedController.signal.aborted) {
@@ -316,7 +328,8 @@ export class GeminiAnswerProvider implements AnswerProvider {
           ) {
             // Keep retries within the original deadline. Spread callers out
             // during load spikes and stop waiting if the user presses Stop.
-            const delay = 1_000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 500);
+            const base = attempt === 1 && this.fallbackModel ? 250 : 1_000 * 2 ** (attempt - 1);
+            const delay = base + Math.floor(Math.random() * 500);
             try {
               await sleep(delay, undefined, { signal: combinedController.signal });
             } catch (interrupted) {

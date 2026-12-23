@@ -54,6 +54,7 @@ export interface LogTroubleshootInput {
 }
 
 export interface LogTroubleshootResult {
+  model?: string;
   filename: string;
   sanitizedLogUsed: string;
   status: 'answered' | 'needs_more_info' | 'insufficient_evidence';
@@ -248,9 +249,13 @@ export class SanitizingLogAnalyzerService implements LogAnalyzerService {
       hasInjectionAttempt: injectionCheck.hasInjectionAttempt,
     });
 
+    let model = this.answerProvider.modelName;
     let rawAnswer = '';
     try {
       for await (const evt of this.answerProvider.streamAnswer({
+        onAttempt: (name) => {
+          model = name;
+        },
         systemInstruction: GROUNDED_SYSTEM_PROMPT,
         userPrompt,
       })) {
@@ -282,6 +287,7 @@ export class SanitizingLogAnalyzerService implements LogAnalyzerService {
       additionalRedactionCount: reRedactedLog.redactionCount + reRedactedNote.redactionCount,
       rawDeleted: true,
       externalCallMade: true,
+      model,
     };
   }
 }

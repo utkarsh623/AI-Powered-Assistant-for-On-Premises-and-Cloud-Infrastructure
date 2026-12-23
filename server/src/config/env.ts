@@ -24,6 +24,7 @@ export const envSchema = z.object({
   GEMINI_API_KEY: z.string().trim().min(1),
   GEMINI_EMBED_MODEL: z.string().trim().min(1),
   GEMINI_CHAT_MODEL: z.string().trim().min(1),
+  GEMINI_FALLBACK_MODEL: z.string().trim().min(1).optional(),
   EMBED_DIM: requiredInt(128, 3072),
   ALLOWED_ORIGINS: z
     .string()

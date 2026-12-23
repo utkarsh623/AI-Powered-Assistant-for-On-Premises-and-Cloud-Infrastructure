@@ -36,7 +36,15 @@ export function createApp(deps: AppDependencies): Express {
   const logger = deps.logger ?? createLogger();
   const supabaseFactory = deps.supabaseFactory ?? createSupabaseClientFactory(env);
   const embedder = deps.embedder ?? new GeminiEmbeddingProvider(env);
-  const answerProvider = deps.answerProvider ?? new GeminiAnswerProvider(env);
+  // Only interactive traffic may switch models. Benchmark runs stay pinned.
+  const backup =
+    env.GEMINI_FALLBACK_MODEL ??
+    (env.GEMINI_CHAT_MODEL === 'gemini-3.5-flash-lite' ? 'gemini-3.1-flash-lite' : undefined);
+  const answerProvider =
+    deps.answerProvider ??
+    new GeminiAnswerProvider(env, {
+      fallbackModel: backup === 'off' ? undefined : backup,
+    });
   const chatResponder =
     deps.chatResponder ??
     new GroundedChatResponder({

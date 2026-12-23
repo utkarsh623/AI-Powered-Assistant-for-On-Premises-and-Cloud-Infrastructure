@@ -54,7 +54,7 @@ export class GroundedChatResponder implements ChatResponder {
   private readonly injectedRetriever: RetrieverLike | undefined;
   private readonly recent = new Map<
     string,
-    { key: string; answer: string; expiry: NodeJS.Timeout }
+    { key: string; answer: string; model: string; expiry: NodeJS.Timeout }
   >();
 
   public forgetRecentAnswer(userId: string): void {
@@ -63,13 +63,13 @@ export class GroundedChatResponder implements ChatResponder {
     this.recent.delete(userId);
   }
 
-  private remember(userId: string, key: string, answer: string): void {
+  private remember(userId: string, key: string, answer: string, model: string): void {
     if (answer.length > 16000) return;
     this.forgetRecentAnswer(userId);
     if (this.recent.size >= 64) this.forgetRecentAnswer(this.recent.keys().next().value!);
     const expiry = setTimeout(() => this.forgetRecentAnswer(userId), 90000);
     expiry.unref();
-    this.recent.set(userId, { key, answer, expiry });
+    this.recent.set(userId, { key, answer, model, expiry });
   }
 
   constructor(deps: {
@@ -318,6 +318,8 @@ export class GroundedChatResponder implements ChatResponder {
         : undefined;
     const recent = key ? this.recent.get(input.userId) : undefined;
     const reused = recent !== undefined && recent.key === key;
+    let model = reused ? recent.model : this.answerProvider.modelName;
+    let attempts = 0;
     if (input.signal.aborted) return;
     // 5. Stream fresh or recently verified content through the same final checks.
     let rawAnswer = '';
@@ -327,6 +329,10 @@ export class GroundedChatResponder implements ChatResponder {
         input.emitEvent('token', { text: rawAnswer });
       } else {
         for await (const event of this.answerProvider.streamAnswer({
+          onAttempt: (name) => {
+            model = name;
+            attempts++;
+          },
           systemInstruction,
           userPrompt,
           signal: input.signal,
@@ -362,7 +368,7 @@ export class GroundedChatResponder implements ChatResponder {
           status: 'error',
           content: partialNote,
           latencyMs,
-          model: this.answerProvider.modelName,
+          model,
           citationsVerified: false,
           verifiedCitations: [],
         });
@@ -399,7 +405,7 @@ export class GroundedChatResponder implements ChatResponder {
         status: 'error',
         content: errorContent,
         latencyMs,
-        model: this.answerProvider.modelName,
+        model,
         citationsVerified: false,
         verifiedCitations: reading,
       });
@@ -417,6 +423,8 @@ export class GroundedChatResponder implements ChatResponder {
       }
       input.emitEvent('error', {
         code: mapGenerationErrorCode(genErr.kind),
+        model,
+        attempts,
         message,
         retryable: genErr.retryable,
         messageId,
@@ -443,7 +451,7 @@ export class GroundedChatResponder implements ChatResponder {
       status: verification.status,
       content: verification.sanitizedContent,
       latencyMs,
-      model: this.answerProvider.modelName,
+      model,
       citationsVerified: verification.citationsVerified,
       verifiedCitations: verification.verifiedCitations,
     });
@@ -457,7 +465,7 @@ export class GroundedChatResponder implements ChatResponder {
       verification.verifiedCitations.length > 0 &&
       !verification.wasModified
     ) {
-      this.remember(input.userId, key, verification.sanitizedContent);
+      this.remember(input.userId, key, verification.sanitizedContent, model);
     }
 
     input.emitEvent('citations', {
@@ -478,7 +486,8 @@ export class GroundedChatResponder implements ChatResponder {
       conversationId: input.conversationId,
       mode: input.mode,
       status: verification.status,
-      model: this.answerProvider.modelName,
+      model,
+      attempts,
       latencyMs,
       reused,
       citationsVerified: verification.citationsVerified,
