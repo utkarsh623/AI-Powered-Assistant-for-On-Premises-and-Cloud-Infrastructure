@@ -8,6 +8,7 @@ export interface ChatStreamInput {
   question: string;
   conversationId: string;
   userMessageId: string;
+  newConversation?: boolean;
   history?: readonly ConversationTurn[];
   productFilter?: string;
   versionFilter?: string;
@@ -19,6 +20,7 @@ export interface ChatStreamInput {
 export interface ChatResponder {
   readonly isConfigured: boolean;
   streamAnswer(input: ChatStreamInput): Promise<void>;
+  forgetRecentAnswer?(userId: string): void;
 }
 
 export class UnconfiguredChatResponder implements ChatResponder {

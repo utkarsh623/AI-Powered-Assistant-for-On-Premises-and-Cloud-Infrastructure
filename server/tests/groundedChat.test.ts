@@ -439,6 +439,81 @@ describe('Phase 6 Grounded Answers', () => {
     expect(verified.verifiedCitations[0]?.citationLabel).toBe('S1');
   });
 
+  it('rejects a profile whose owner does not match the live Auth session', async () => {
+    const { factory } = createChatFakeFactory(createChatStore());
+    const app = createApp({
+      env: testEnv,
+      supabaseFactory: {
+        ...factory,
+        createUserClient: () => factory.createUserClient('token-admin'),
+      },
+    });
+    const res = await request(app).get('/api/v1/me').set('Authorization', 'Bearer token-user');
+    expect(res.status).toBe(401);
+  });
+
+  it('only reuses verified replies to identical first turns after checking current sources', async () => {
+    const { factory } = createChatFakeFactory(createChatStore());
+    const chunks = makeSampleChunks();
+    const question = 'How do I troubleshoot DNS timeouts on Windows Server 2022?';
+    let searches = 0;
+    let generations = 0;
+    let invalid = false;
+    const responder = new GroundedChatResponder({
+      env: testEnv,
+      retriever: {
+        async retrieve() {
+          searches++;
+          return {
+            mode: 'hybrid',
+            signals: analyzeQuery(question),
+            candidateCount: 2,
+            chunks,
+            totalTokens: 85,
+            duplicatesRemoved: 0,
+            evidenceScore: 0.9,
+            versionWarnings: [],
+          };
+        },
+      },
+      answerProvider: {
+        modelName: 'test-model',
+        async *streamAnswer() {
+          generations++;
+          yield { type: 'delta', text: invalid ? 'Bad source [S99]' : 'Check the forwarder [S1].' };
+          yield { type: 'done', finishReason: 'STOP' };
+        },
+      },
+    });
+    const app = createApp({ env: testEnv, supabaseFactory: factory, chatResponder: responder });
+    async function ask(token = 'token-user', extra: Record<string, unknown> = {}) {
+      const response = await request(app)
+        .post('/api/v1/chat')
+        .set('Authorization', 'Bearer ' + token)
+        .send({ question, ...extra });
+      expect(response.status).toBe(200);
+      return parseSseEvents(response.text).find((e) => e.event === 'done')!.data;
+    }
+    const first = await ask();
+    const second = await ask();
+    expect(second.reused).toBe(true);
+    expect(second.messageId).not.toBe(first.messageId);
+    expect(second.citationsVerified).toBe(true);
+    expect(searches).toBe(2);
+    expect(generations).toBe(1);
+    expect((await ask('token-admin')).reused).toBe(false);
+    expect((await ask('token-user', { conversationId: first.conversationId })).reused).toBe(false);
+    chunks[0]!.content = 'Changed documentation';
+    expect((await ask()).reused).toBe(false);
+    expect((await ask('token-user', { productFilter: 'Windows Server' })).reused).toBe(false);
+    responder.forgetRecentAnswer(IDS.userA);
+    invalid = true;
+    expect((await ask()).citationsVerified).toBe(false);
+    expect((await ask()).reused).toBe(false);
+    expect(searches).toBe(8);
+    expect(generations).toBe(7);
+  });
+
   it('covers supported, unsupported, vague, and prompt-injection questions via POST /api/v1/chat', async () => {
     const store = createChatStore();
     const { factory, getAdminCreations } = createChatFakeFactory(store);

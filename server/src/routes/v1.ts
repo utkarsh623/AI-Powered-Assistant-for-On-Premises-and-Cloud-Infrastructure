@@ -1,4 +1,4 @@
-import { Router } from 'express';
+import { Router, type RequestHandler } from 'express';
 import multer from 'multer';
 import type { AppEnv } from '../config/env.js';
 import { openApiSpec } from '../config/openapi.js';
@@ -121,7 +121,16 @@ export function createV1Router(deps: V1RouterDependencies): Router {
     validateBody(updateConversationSchema),
     updateConversation
   );
-  router.delete('/conversations/:id', validateParams(idParamSchema), deleteConversation);
+  const forgetRecentAnswer: RequestHandler = (req, _res, next) => {
+    if (req.auth) deps.chatResponder.forgetRecentAnswer?.(req.auth.userId);
+    next();
+  };
+  router.delete(
+    '/conversations/:id',
+    validateParams(idParamSchema),
+    forgetRecentAnswer,
+    deleteConversation
+  );
   router.get(
     '/conversations/:id/messages',
     validateParams(idParamSchema),
@@ -132,6 +141,7 @@ export function createV1Router(deps: V1RouterDependencies): Router {
     '/messages/:id/feedback',
     validateParams(idParamSchema),
     validateBody(feedbackRequestSchema),
+    forgetRecentAnswer,
     submitMessageFeedback
   );
 

@@ -91,6 +91,7 @@ export function createChatController(env: AppEnv, chatResponder: ChatResponder) 
         question: body.question,
         conversationId,
         userMessageId,
+        newConversation: !body.conversationId,
         history,
         ...(body.productFilter !== undefined ? { productFilter: body.productFilter } : {}),
         ...(body.versionFilter !== undefined ? { versionFilter: body.versionFilter } : {}),

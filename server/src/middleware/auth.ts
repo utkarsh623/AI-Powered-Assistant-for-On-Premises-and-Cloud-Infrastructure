@@ -20,24 +20,25 @@ export function createRequireAuth(supabaseFactory: SupabaseClientFactory) {
     }
 
     const authClient = supabaseFactory.createAuthClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await authClient.auth.getUser(token);
+    const userClient = supabaseFactory.createUserClient(token);
+    // Both services verify the same bearer token. No profile or role is cached.
+    const [
+      {
+        data: { user },
+        error: authError,
+      },
+      { data: profile, error: profileError },
+    ] = await Promise.all([
+      authClient.auth.getUser(token),
+      userClient.rpc('infraassist_current_profile'),
+    ]);
 
     if (authError || !user) {
       next(unauthorized('Invalid or expired authentication token'));
       return;
     }
 
-    const userClient = supabaseFactory.createUserClient(token);
-    const { data: profile, error: profileError } = await userClient
-      .from('profiles')
-      .select('id, name, role')
-      .eq('id', user.id)
-      .single();
-
-    if (profileError || !profile) {
+    if (profileError || !profile || profile.id !== user.id) {
       if (profileError && profileError.code !== 'PGRST116') {
         next(mapSupabaseError(profileError));
         return;

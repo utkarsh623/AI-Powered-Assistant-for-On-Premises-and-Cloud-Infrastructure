@@ -1,9 +1,12 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
-// Mirror the two database functions against the suites' existing per-user stores.
+// Mirror the database functions against the suites' existing per-user stores.
 // The live RLS suite exercises the SQL itself, including transaction rollback.
 export function fakeChatRpc(userId: string | null) {
   return async function (this: SupabaseClient, name: string, p: Record<string, unknown>) {
+    if (name === 'infraassist_current_profile') {
+      return this.from('profiles').select('id,name,role').eq('id', userId).single();
+    }
     if (name === 'begin_chat_turn') {
       const day = new Date();
       day.setUTCHours(0, 0, 0, 0);

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppEnv } from '../config/env.js';
 import {
@@ -50,6 +51,25 @@ export class GroundedChatResponder implements ChatResponder {
   private readonly answerProvider: AnswerProvider;
   private readonly embedder: EmbeddingProvider | undefined;
   private readonly injectedRetriever: RetrieverLike | undefined;
+  private readonly recent = new Map<
+    string,
+    { key: string; answer: string; expiry: NodeJS.Timeout }
+  >();
+
+  public forgetRecentAnswer(userId: string): void {
+    const entry = this.recent.get(userId);
+    if (entry) clearTimeout(entry.expiry);
+    this.recent.delete(userId);
+  }
+
+  private remember(userId: string, key: string, answer: string): void {
+    if (answer.length > 16000) return;
+    this.forgetRecentAnswer(userId);
+    if (this.recent.size >= 64) this.forgetRecentAnswer(this.recent.keys().next().value!);
+    const expiry = setTimeout(() => this.forgetRecentAnswer(userId), 90000);
+    expiry.unref();
+    this.recent.set(userId, { key, answer, expiry });
+  }
 
   constructor(deps: {
     env: AppEnv;
@@ -274,20 +294,49 @@ export class GroundedChatResponder implements ChatResponder {
       userPrompt = buildLlmOnlyUserPrompt({ question: input.question, history });
     }
 
-    // 5. Stream LLM answer live and handle timeouts, quota limits, safety blocks, or disconnects
+    // Only identical first turns may reuse a verified reply. Retrieval always runs
+    // under the current session, including quota, evidence and permission checks.
+    const key =
+      input.newConversation &&
+      input.mode === 'rag' &&
+      history.length === 0 &&
+      !injectionCheck.hasInjectionAttempt
+        ? createHash('sha256')
+            .update(
+              JSON.stringify([
+                this.answerProvider.modelName,
+                input.question,
+                input.productFilter,
+                input.versionFilter,
+                systemInstruction,
+                userPrompt,
+                sources.map((s) => [s.chunkId, s.documentId, s.sourceUrl, s.content]),
+              ])
+            )
+            .digest('hex')
+        : undefined;
+    const recent = key ? this.recent.get(input.userId) : undefined;
+    const reused = recent !== undefined && recent.key === key;
+    if (input.signal.aborted) return;
+    // 5. Stream fresh or recently verified content through the same final checks.
     let rawAnswer = '';
     try {
-      for await (const event of this.answerProvider.streamAnswer({
-        systemInstruction,
-        userPrompt,
-        signal: input.signal,
-      })) {
-        if (input.signal.aborted) {
-          return;
-        }
-        if (event.type === 'delta' && event.text.length > 0) {
-          rawAnswer += event.text;
-          input.emitEvent('token', { text: event.text });
+      if (reused) {
+        rawAnswer = recent.answer;
+        input.emitEvent('token', { text: rawAnswer });
+      } else {
+        for await (const event of this.answerProvider.streamAnswer({
+          systemInstruction,
+          userPrompt,
+          signal: input.signal,
+        })) {
+          if (input.signal.aborted) {
+            return;
+          }
+          if (event.type === 'delta' && event.text.length > 0) {
+            rawAnswer += event.text;
+            input.emitEvent('token', { text: event.text });
+          }
         }
       }
     } catch (err) {
@@ -368,6 +417,18 @@ export class GroundedChatResponder implements ChatResponder {
       verifiedCitations: verification.verifiedCitations,
     });
 
+    if (
+      key &&
+      !reused &&
+      !input.signal.aborted &&
+      verification.status === 'answered' &&
+      verification.citationsVerified &&
+      verification.verifiedCitations.length > 0 &&
+      !verification.wasModified
+    ) {
+      this.remember(input.userId, key, verification.sanitizedContent);
+    }
+
     input.emitEvent('citations', {
       messageId,
       citations: verification.verifiedCitations,
@@ -388,6 +449,7 @@ export class GroundedChatResponder implements ChatResponder {
       status: verification.status,
       model: this.answerProvider.modelName,
       latencyMs,
+      reused,
       citationsVerified: verification.citationsVerified,
       invalidCitationsRemoved: verification.invalidCitationsRemoved,
       content: verification.sanitizedContent,

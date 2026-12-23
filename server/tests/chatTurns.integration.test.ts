@@ -29,6 +29,12 @@ it('isolates chat turns, serializes the last quota slot and rolls back incomplet
   try {
     const owner = await createFixture();
     const other = await createFixture();
+    const [profileA, profileB] = await Promise.all([
+      owner.rpc('infraassist_current_profile'),
+      other.rpc('infraassist_current_profile'),
+    ]);
+    expect(profileA.data).toMatchObject({ id: ids[0], role: 'user' });
+    expect(profileB.data).toMatchObject({ id: ids[1], role: 'user' });
     const start = {
       p_conversation_id: null,
       p_title: 'Test',

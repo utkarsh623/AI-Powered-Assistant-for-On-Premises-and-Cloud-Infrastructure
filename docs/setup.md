@@ -40,6 +40,11 @@ flutter build web --no-pub
 ## 4. Supabase Migrations & Live RLS Tests (`/supabase` & `/server`)
 
 Apply `20261223012000_chat_turns.sql` before deploying the API. Chat uses `begin_chat_turn` for quota checks, recent context and the question, and `save_chat_answer` to save the reply with its citations. Both functions run with the signed-in user's permissions. From `server`, run `npm run test:rls -- tests/chatTurns.integration.test.ts` to check isolation, concurrent quota use and rollback. This test creates and removes two temporary users.
+
+Also apply `20261223091500_current_profile.sql` before deploying the API. Each authenticated request checks the session and fetches the caller's profile in parallel. The API rejects mismatched identities and never caches roles.
+
+Each API process can keep the last verified first answer per user in memory for 90 seconds, for up to 64 users. Only identical questions in new grounded chats with the same model, filters, prompt and sources can reuse an answer. The API still checks quota, retrieves current sources, verifies citations and saves a separate turn. Feedback and conversation deletion clear the user's entry on the handling instance. The streamed `done` event includes `reused` for generated and reused answers.
+
 Once your free Supabase project is created and `server/.env` is populated with `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, and `SUPABASE_SECRET_KEY`:
 
 ```powershell

@@ -83,6 +83,10 @@ function createInMemoryIngestionDb() {
         };
       },
     },
+    async rpc(name: string) {
+      if (name !== 'infraassist_current_profile') throw new Error('Unexpected RPC');
+      return { data: tables.profiles?.[0], error: null };
+    },
     from(tableName: string) {
       const rows = (tables[tableName] ??= []);
       let op: 'select' | 'insert' | 'update' | 'upsert' | 'delete' = 'select';
