@@ -1,6 +1,6 @@
 {
-  "version": "1.3",
-  "description": "28 official infrastructure documents for InfraAssist demo scenarios",
+  "version": "1.4",
+  "description": "30 official infrastructure documents for InfraAssist demo scenarios",
   "documents": [
     {
       "id": "DOC-01",
@@ -242,7 +242,7 @@
       "product": "Azure",
       "version": "current",
       "docType": "html",
-      "sourceUrl": "https://learn.microsoft.com/en-us/cli/azure/network/private-endpoint/dns-zone-group",
+      "sourceUrl": "https://learn.microsoft.com/en-us/cli/azure/network/private-endpoint/dns-zone-group?view=azure-cli-latest",
       "scenario": "dns_resolution_failure"
     },
     {
@@ -253,6 +253,24 @@
       "docType": "html",
       "sourceUrl": "https://learn.microsoft.com/en-us/windows/win32/winrm/installation-and-configuration-for-windows-remote-management",
       "scenario": "certificate_warning"
+    },
+    {
+      "id": "DOC-29",
+      "title": "Windows ping command and Path MTU discovery",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows-server/administration/windows-commands/ping",
+      "scenario": "unreachable_service_endpoint"
+    },
+    {
+      "id": "DOC-30",
+      "title": "Citrix Virtual Apps and Desktops 2402 LTSR technical overview",
+      "product": "Citrix",
+      "version": "2402 LTSR",
+      "docType": "html",
+      "sourceUrl": "https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/technical-overview.html",
+      "scenario": "vda_registration_failure"
     }
   ]
 }

@@ -379,7 +379,7 @@ export function buildGroundedUserPrompt(params: {
     `<untrusted_user_question>\n${sanitizeUntrustedText(params.question)}\n</untrusted_user_question>`
   );
   parts.push(
-    'Use only the sources above. Cite inline with exact [S#] labels. Use labels and titles only in Sources, without hyperlinks. Mark disruptive steps "review with a qualified engineer" and include all eight required sections.'
+    'Use only the sources above. Check every named product, subresource and symptom separately against all passages, including tables and examples. Address each requested part once. Give exact documented values and commands where supported. Identify any remaining gap without guessing. Cite inline with exact [S#] labels. Never use input field names, wrapper tags or the user question as evidence. Use labels and titles only in Sources, without hyperlinks. Mark disruptive steps "review with a qualified engineer" and include all eight required sections for complete answers.'
   );
 
   return parts.join('\n\n');

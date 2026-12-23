@@ -137,6 +137,17 @@ export function verifyCitationsAndAnswer(params: {
   const seenValidLabels = new Set<string>();
 
   if (params.mode === 'rag') {
+    // Prompt wrappers occasionally appear as if they were source labels.
+    sanitized = sanitized.replace(
+      /\[(?:untrusted_user_question|retrieved_sources|conversation_history|optional_logs|detected_signals|security_reminder)\]/gi,
+      () => {
+        if (!invalidSet.has('non-source label')) {
+          invalidSet.add('non-source label');
+          invalidCitationsRemoved.push('non-source label');
+        }
+        return '';
+      }
+    );
     sanitized = sanitized.replace(CITATION_GROUP_RE, (_full, inner: string) => {
       const tokens = inner
         .split(',')

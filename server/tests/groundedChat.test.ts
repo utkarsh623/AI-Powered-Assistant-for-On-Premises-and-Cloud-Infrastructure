@@ -407,6 +407,18 @@ describe('Phase 6 Grounded Answers', () => {
     }
   });
 
+  it('rejects prompt wrappers presented as evidence even alongside a real source', () => {
+    const verified = verifyCitationsAndAnswer({
+      mode: 'rag',
+      sources: bindSources(makeSampleChunks()),
+      rawAnswer: 'Symptom [untrusted_user_question]. Check DNS [S1] [DETECTED_SIGNALS].',
+    });
+    expect(verified.citationsVerified).toBe(false);
+    expect(verified.sanitizedContent).not.toMatch(/untrusted_user_question|detected_signals/i);
+    expect(verified.verifiedCitations).toHaveLength(1);
+    expect(verified.invalidCitationsRemoved).toEqual(['non-source label']);
+  });
+
   it('strips invalid citations and invented URLs while preserving code indentation', () => {
     const sources = bindSources(makeSampleChunks());
     const verified = verifyCitationsAndAnswer({
