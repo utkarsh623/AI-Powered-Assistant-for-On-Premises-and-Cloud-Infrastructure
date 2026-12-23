@@ -1,6 +1,6 @@
 # InfraAssist Thesis Evaluation Report & Reproducibility Protocol
 
-> **Strict Integrity Note:** In accordance with thesis rules, this report strictly separates **implemented, verified evaluation infrastructure** from **live empirical benchmark outputs**. Zero benchmark accuracy, MRR, latency, or human score numbers are fabricated or extrapolated here. Actual numerical results are produced exclusively by executing `cd server; npm run eval` against a provisioned Supabase + Gemini environment (`server/.env`) and recording human reviewer ratings.
+> The [hosted reliability and answer review](../eval/review/README.md) records the subsequent 30-document deployment, the second-model assessment and the offline review process. Independent human scores are pending. Earlier measurements below use the corpus and models at the time of each run.
 
 ---
 
@@ -8,7 +8,7 @@
 
 | Dataset File | Purpose | Composition | Overlap Rule |
 | :--- | :--- | :--- | :--- |
-| [corpus_manifest.json](../eval/corpus_manifest.json) | Curated official knowledge base | `20` official HTML URLs (`Windows Server`, `Azure`, `Citrix`, `Networking`, `Virtualization`) | Covers all 4 demo scenarios (`DOC-01`–`DOC-20`) |
+| [corpus_manifest.json](../eval/corpus_manifest.json) | Curated official knowledge base | `30` official HTML URLs (`Windows Server`, `Azure`, `Citrix`, `Networking`, `Virtualization`) | Covers all 4 demo scenarios (`DOC-01`–`DOC-30`) |
 | [retrieval_benchmark.json](../eval/retrieval_benchmark.json) | Retrieval ranking diagnostics | `12` labelled retrieval queries (`RQ-01`–`RQ-12`) | Compares `keyword`, `semantic`, and `hybrid` |
 | [tuning_questions.json](../eval/questions/tuning_questions.json) | Pre-test hyperparameter tuning | `10` tuning questions (`split = 'tuning'`) | Strictly disjoint from `benchmark_30.json` |
 | [benchmark_30.json](../eval/questions/benchmark_30.json) | Held-out formal thesis benchmark | `30` questions (`split = 'test'`): `10 setup`, `10 troubleshooting`, `5 error_message`, `5 unsupported` | Reviewed by candidate & supervisor in [REVIEW.md](../eval/questions/REVIEW.md) |
@@ -41,7 +41,7 @@
 | Component | Verified Locally | Live Execution Status |
 | :--- | :--- | :--- |
 | Metric computations, claim verification, failure retention, AI/human score separation & CSV escaping | **Passed** (`tests/evaluation.test.ts`, 4 tests; `tests/api.test.ts`; `tests/e2e.lifecycle.test.ts`) | Completed |
-| Live Corpus Indexing & Deduplication (`npm run ingest`, `npm run coverage`) | **Passed** (`tests/ingestion.test.ts`, 8 tests) | **Completed** (`20/20` ready docs, `234` chunks, `48,571` tokens; second pass `20` skipped; `4/4` scenarios covered) |
+| Live Corpus Indexing & Deduplication (`npm run ingest`, `npm run coverage`) | **Passed** (`tests/ingestion.test.ts`, 8 tests) | **Original run** (`20/20` ready docs, `234` chunks, `48,571` tokens; second pass `20` skipped; `4/4` scenarios covered) |
 | Retrieval ranking diagnostics (`npm run benchmark:retrieval -- --live`) | **Passed** (`tests/retrieval.test.ts`, 4 tests) | **Completed** (`12/12` Hit@1, `HitRate@5 = 1.0`, `MRR = 1.0` across all 3 modes; `hybrid` evidence `0.801–0.988`) |
 | Flutter Evaluation Dashboard (`fl_chart`, run launcher, CSV export modal, human/AI separation) | **Passed** (`test/evaluation_flow_widget_test.dart` including `2.0x` textScaleFactor mobile accessibility) | Verified (widget + E2E) |
 | Live 30-Question Benchmark Matrix (`npm run eval -- --suite test`) | CLI, schema, runner & CSV exporters verified | **Completed** (`gemini-3.5-flash-lite` + `gemini-embedding-2`; initial `gemini-3.8-flash` quota cap preserved alongside) |

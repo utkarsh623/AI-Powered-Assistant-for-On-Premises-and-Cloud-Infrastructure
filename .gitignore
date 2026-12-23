@@ -40,6 +40,8 @@ supabase/.branches/
 
 # Evaluation temporary outputs
 eval/runs/*.tmp.json
+InfraAssist-*-?-draft.json
+InfraAssist-*-?-scores.json
 
 # OS & IDE files
 .DS_Store

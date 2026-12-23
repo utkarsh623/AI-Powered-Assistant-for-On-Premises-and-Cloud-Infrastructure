@@ -2,11 +2,13 @@
 
 This review checks behaviour against the Semester III progress report, independent of the proposed programming languages or libraries. The report describes a plan. The code, tests and recorded runs provide the evidence below.
 
+The [automated review and human scoring protocol](../eval/review/README.md) records the later reliability trials. Earlier benchmarks below retain their original corpus sizes. Human scores are pending.
+
 ## Objectives and checks
 
 | Report objective | What the project does | Evidence and limits |
 | --- | --- | --- |
-| 1. Trusted documents, pages 4 and 7–8 | Admins can index approved URLs, HTML, Markdown and text PDFs. The pipeline stores source metadata, preserves headings and warnings, deduplicates documents and resumes indexing. | [Ingestion tests](../server/tests/ingestion.test.ts) and [admin UI tests](../app/test/admin_flow_widget_test.dart) exercise uploads, parsing, reindexing, permissions, metadata and coverage. The [manifest](../eval/corpus_manifest.json) contains 22 documents. Image-only PDFs require OCR outside the app. |
+| 1. Trusted documents, pages 4 and 7–8 | Admins can index approved URLs, HTML, Markdown and text PDFs. The pipeline stores source metadata, preserves headings and warnings, deduplicates documents and resumes indexing. | [Ingestion tests](../server/tests/ingestion.test.ts) and [admin UI tests](../app/test/admin_flow_widget_test.dart) exercise uploads, parsing, reindexing, permissions, metadata and coverage. The [manifest](../eval/corpus_manifest.json) contains 30 documents. Image-only PDFs require OCR outside the app. |
 | 2. Semantic retrieval, pages 4 and 8 | Chunk embeddings, full-text search and exact technical terms contribute to ranking. Users can specify product and version. | [Retrieval tests](../server/tests/retrieval.test.ts), [embedding tests](../server/tests/embeddings.test.ts) and the [search function](../supabase/migrations/20261213151347_hybrid_search.sql) cover ranking and technical identifiers. The saved tuning runs compare 250, 450 and 750 tokens. |
 | 3. Grounded troubleshooting, pages 4 and 8–9 | The assistant separates observed symptoms from possible causes, requests clarification, presents checks in order and cites supporting documents. | [Grounded chat tests](../server/tests/groundedChat.test.ts) exercise streaming, citation filtering, refusals and provider errors. Incomplete and empty model responses are flagged. The model can still make mistakes. |
 | 4. Setup guidance, pages 3–4 and 8 | The prompt asks for prerequisites, checks, verification, cautions and escalation. The interface offers product and version filters, source passages and command copying. | [Prompts](../server/src/rag/prompts.ts), [chat UI tests](../app/test/app_flow_widget_test.dart) and ten setup questions in the saved comparison. A human must check that every suggested step is correct for the target environment. |

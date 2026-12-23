@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>InfraAssist | Independent answer review</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#eff4f7;color:#15354a;font:16px/1.55 system-ui,sans-serif}
+header{background:#102c44;color:white;border-top:5px solid #46d2b6}
+.wrap{max-width:1280px;padding:20px 4%;margin:auto}
+nav,.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+nav strong{margin-right:auto;font-size:19px}
+button,select,textarea,.upload{font:inherit;background:white;color:#173c50;border:1px solid #a6bdcc;padding:10px 14px;border-radius:9px;cursor:pointer}
+button:hover,.upload:hover{border-color:#078b72;box-shadow:0 0 0 1px #078b72}
+button:disabled{opacity:.5;cursor:default}
+button.primary{background:#086553;color:white;border-color:#086553}
+progress{width:100%;accent-color:#15836e;height:12px}
+article,aside{background:white;border:1px solid #d3dfe7;border-radius:16px;padding:clamp(14px,2vw,29px)}
+main{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(300px,1fr);gap:20px;align-items:start}
+h1{font-size:clamp(20px,2.2vw,28px);line-height:1.3;margin:10px 0}
+h2{font-size:19px;margin:0 0 14px}
+pre{white-space:pre-wrap;overflow-wrap:anywhere;font:inherit;color:#233e52}
+small,.sub{font-size:14px;color:#47627a}
+label{cursor:pointer}
+textarea{width:100%;cursor:text;resize:vertical}
+summary{cursor:pointer;font-weight:600}
+a{color:#006851}
+details{margin:14px 0;background:#f1f6fa;padding:12px 16px;border-radius:8px;overflow-wrap:anywhere}
+fieldset{margin:18px 0;border:none;padding:0}
+legend{font-weight:700}
+fieldset label{display:inline-block;padding:7px 12px 7px 6px;background:#eee;border-radius:9px;margin:4px 4px 0 0}
+label:has(:checked){background:#c9f2e6;color:#074a41}
+input{accent-color:#086553}
+.tag{font-size:14px;font-weight:bold;color:#056855;letter-spacing:.03em}
+#notice{min-height:22px;font-size:14px}
+#jump{max-width:100%}
+@media(max-width:860px){main{display:block}aside{margin-top:18px}}
+</style>
+<header><div class="wrap"><nav><strong>InfraAssist &nbsp; / &nbsp; Reviewer <span id="reviewer"></span></strong>
+<label class="upload">Load draft<input hidden type=file id="upload" accept=".json"></label>
+<button id="save">Save draft</button><button class="primary" id="finish">Export scores</button></nav>
+<div id="notice" role="status"></div></div></header>
+<div class="wrap">
+<div class="row"><button id="back">← Previous</button><select id="jump" aria-label="Choose question"></select><button id="next">Next →</button><strong id="count"></strong></div>
+<progress id="progress" aria-label="Completed reviews"></progress>
+<p class="sub">Work independently. Use the original answer and the evidence under it. Treat commands as text. Do not run them. Save a draft before leaving. Nothing is submitted online.</p>
+<main><article><div class="tag" id="meta"></div><h1 id="question"></h1>
+<details><summary>Reference checks</summary><p id="reference"></p><a id="link" target="_blank" rel="noopener noreferrer">Open benchmark reference ↗</a></details>
+<hr><h2>Assistant response</h2><pre id="response"></pre>
+<h2>Evidence for this response</h2><div id="sources"></div></article>
+<aside><h2>Your assessment</h2>
+<div class="sub">Score the actual response. The reference checklist can be incomplete. Verify statements against cited passages and note any conflicts. For an unsupported request, a clear refusal can earn full marks.</div>
+<form id="scores"></form>
+<label for="notes"><strong>Evidence and corrections</strong></label>
+<p class="sub">Note unsupported claims or commands, the source label and any correction. Explain scores below 2.</p>
+<textarea id="notes" rows="5" maxlength="3000" placeholder="Example — [S2] covers the prerequisite but omits the port."></textarea>
+<button class="primary" id="advance">Next unscored item →</button></aside></main></div>
+<script type="application/json" id="data">__REVIEW_DATA__</script>
+<script>
+'use strict'
+const $=id=>document.getElementById(id)
+const {reviewer,batch,items}=JSON.parse($('data').textContent)
+const key='infraassist-review-'+batch+'-'+reviewer
+const fields=[
+ ['correctness','Technical correctness','0 incorrect or unsafe · 1 partly correct · 2 correct and sufficient'],
+ ['clarity','Clarity','0 confusing · 1 needs editing · 2 clear and ordered'],
+ ['support','Citation support','0 unsupported · 1 partial · 2 fully supported · N/A only for a refusal without technical advice']
+]
+let index=0, rows={}, dirty=false
+const graded=r=>r&&fields.every(([f])=>[0,1,2].includes(r[f])||(f==='support'&&r[f]==='NA'))&&(!fields.some(([f])=>r[f]<2)||!!r.notes?.trim())
+const ready=q=>q.failed||graded(rows[q.id])
+const answers=items.filter(q=>!q.failed)
+function payload(){return {batch,reviewer,rows}}
+function restore(p){
+ if(p.batch!==batch||p.reviewer!==reviewer||!p.rows||typeof p.rows!=='object')throw Error('Wrong review set')
+ for(const [id,r] of Object.entries(p.rows)){
+  if(!answers.some(q=>q.id===id)||!r||typeof r!=='object'||typeof (r.notes??'')!=='string')throw Error('Invalid entry')
+  for(const [f] of fields)if(r[f]!==undefined&&![0,1,2].includes(r[f])&&!(f==='support'&&r[f]==='NA'))throw Error('Invalid score')
+ }
+ rows=p.rows
+}
+try{if(localStorage.getItem(key))restore(JSON.parse(localStorage.getItem(key)))}catch{}
+$('reviewer').textContent=reviewer
+function update(){
+ const done=answers.filter(ready).length
+ $('count').textContent=done+' / '+answers.length+' reviewed · '+(items.length-answers.length)+' service failures excluded'
+ $('progress').max=answers.length;$('progress').value=done
+ $('finish').disabled=done!==answers.length
+ $('jump').replaceChildren(...items.map((q,i)=>new Option((i+1)+' · '+q.id+(q.failed?' · failed':ready(q)?' ✓':''),i,false,i===index)))
+}
+function save(){
+ dirty=true
+ try{localStorage.setItem(key,JSON.stringify(payload()));$('notice').textContent='Saved in this browser. Download a draft to keep a separate copy.'}catch{$('notice').textContent='Browser storage unavailable. Download a draft before closing.'}
+ update()
+}
+function sourceLink(el,url){
+ el.hidden=true;el.removeAttribute('href')
+ if(!url)return
+ const u=new URL(url)
+ if(u.protocol==='https:'&&['learn.microsoft.com','docs.citrix.com'].includes(u.hostname)){
+  el.href=u.href;el.hidden=false
+ }
+}
+function show(i){
+ index=i
+ const q=items[i],r=rows[q.id]??{}
+ $('meta').textContent=q.id+' · '+q.product+' · '+q.version
+ $('question').textContent=q.question
+ $('reference').textContent=q.checks
+ $('reference').parentNode.open=false
+ sourceLink($('link'),q.reference)
+ $('response').textContent=q.failed?'The service failed before completing the answer. Excluded from human scoring.':q.answer
+ $('sources').replaceChildren()
+ if(!q.sources.length)$('sources').textContent='No attached passages.'
+ for(const s of q.sources){
+  const d=document.createElement('details'),h=document.createElement('summary'),p=document.createElement('pre'),a=document.createElement('a')
+  h.textContent=s.label+' · '+s.title;p.textContent=s.content||'Passage unavailable. See the original document.'
+  sourceLink(a,s.url);a.target='_blank';a.rel='noopener noreferrer';a.textContent='Open source ↗'
+  d.append(h,p,a);$('sources').append(d)
+ }
+ $('scores').replaceChildren()
+ for(const [name,title,help] of fields){
+  const f=document.createElement('fieldset'),legend=document.createElement('legend'),sub=document.createElement('div')
+  legend.textContent=title;sub.className='sub';sub.textContent=help;f.append(legend,sub);f.disabled=q.failed
+  for(const v of name==='support'?[0,1,2,'NA']:[0,1,2]){
+   const l=document.createElement('label'),b=document.createElement('input')
+   b.type='radio';b.name=name;b.checked=r[name]===v;b.value=String(v)
+   b.onchange=()=>{(rows[q.id]??={})[name]=v;save()}
+   l.append(b,' '+(v==='NA'?'N/A':v));f.append(l)
+  }
+  $('scores').append(f)
+ }
+ $('notes').value=r.notes??'';$('notes').disabled=q.failed
+ $('notes').oninput=()=>{(rows[q.id]??={}).notes=$('notes').value;save()}
+ $('back').disabled=i===0;$('next').disabled=i===items.length-1
+ update();window.scrollTo(0,0)
+}
+$('back').onclick=()=>show(index-1);$('next').onclick=()=>show(index+1)
+$('jump').onchange=e=>show(+e.target.value)
+$('advance').onclick=()=>{
+ for(let n=1;n<=items.length;n++){const i=(index+n)%items.length;if(!ready(items[i])){show(i);return}}
+ $('notice').textContent='All items complete. Export scores to finish.'
+}
+function download(type){
+ const a=document.createElement('a')
+ a.href=URL.createObjectURL(new Blob([JSON.stringify({...payload(),type},null,2)],{type:'application/json'}))
+ a.download='InfraAssist-'+batch+'-'+reviewer+'-'+type+'.json';a.click()
+ setTimeout(()=>URL.revokeObjectURL(a.href),1000);dirty=false
+}
+$('save').onclick=()=>download('draft');$('finish').onclick=()=>{if(items.every(ready))download('scores')}
+$('upload').onchange=async e=>{
+ const file=e.target.files[0];if(!file)return
+ if(Object.keys(rows).length&&!confirm('Replace current ratings with the saved file?'))return
+ try{restore(JSON.parse(await file.text()));save();show(0)}catch{$('notice').textContent='Invalid file or different reviewer or batch.'}
+}
+window.onbeforeunload=e=>{if(dirty){e.preventDefault();e.returnValue=''}}
+show(0)
+</script></html>
