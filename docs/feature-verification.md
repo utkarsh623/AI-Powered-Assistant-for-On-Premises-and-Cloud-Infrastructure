@@ -33,6 +33,7 @@ The hybrid mean automated citation-support score was 0.794. The [scorer](../serv
 ## Release checks
 
 - Signup and resend return to the web origin or `io.infraassist.app://confirm-email`. Only a Supabase password recovery event may display the update form. Legacy signup URLs pointing to that form are guarded too.
+- [Callback tests](../app/test/auth_callback_test.dart) use the Supabase client with simulated HTTP responses. They check the redirect sent for signup, resend and recovery, then process a return code and verify which session event reaches the app.
 - [Flutter tests](../app/test/app_flow_widget_test.dart) simulate a confirmation, resend, expired link, password recovery, interrupted answer, account change, history search and feedback. The [end-to-end test](../app/integration_test/app_e2e_test.dart) uses fixture services.
 - The public [smoke test](../server/scripts/smoke-test.ts) checks API health, anonymous access rejection, website routing and cross-origin access. It does not sign in unless given test credentials.
 - For final acceptance, verify the hosted [redirect configuration](setup.md), open a fresh signup link in the browser or Android app used for registration, and verify that a separate reset email opens the new-password screen. Test all four scenarios on the deployed service and a physical Android device. No real password change or email delivery is inferred from automated tests.
