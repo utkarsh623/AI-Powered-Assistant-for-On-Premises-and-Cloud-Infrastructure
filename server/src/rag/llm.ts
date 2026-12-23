@@ -1,3 +1,4 @@
+import { setTimeout as sleep } from 'node:timers/promises';
 import { GoogleGenAI } from '@google/genai';
 import type { AppEnv } from '../config/env.js';
 
@@ -232,7 +233,7 @@ export class GeminiAnswerProvider implements AnswerProvider {
 
     let hasContent = false;
     let emittedDelta = false;
-    const maxAttempts = 2;
+    const maxAttempts = 3;
 
     try {
       const params = this.buildGenerateParams(req, combinedController.signal);
@@ -313,7 +314,17 @@ export class GeminiAnswerProvider implements AnswerProvider {
             !req.signal?.aborted &&
             isTransientUnavailable
           ) {
-            await new Promise((resolve) => setTimeout(resolve, 1_200));
+            // Keep retries within the original deadline. Spread callers out
+            // during load spikes and stop waiting if the user presses Stop.
+            const delay = 1_000 * 2 ** (attempt - 1) + Math.floor(Math.random() * 500);
+            try {
+              await sleep(delay, undefined, { signal: combinedController.signal });
+            } catch (interrupted) {
+              throw classifyLlmError(interrupted, {
+                timedOut,
+                callerAborted: Boolean(req.signal?.aborted),
+              });
+            }
             continue;
           }
           throw classified;

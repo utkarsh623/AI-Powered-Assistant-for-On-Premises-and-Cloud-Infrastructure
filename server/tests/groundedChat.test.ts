@@ -851,13 +851,13 @@ describe('Phase 6 Grounded Answers', () => {
     expect(String(store.messages.at(-1)?.content)).toContain('client disconnect');
   });
 
-  it('retries transient HTTP 503 UNAVAILABLE once before yielding deltas and maps persistent 503 clearly', async () => {
+  it('retries two transient 503s before output and maps persistent 503 clearly', async () => {
     let calls = 0;
     const flakySdk = {
       models: {
         async generateContentStream() {
           calls += 1;
-          if (calls === 1) {
+          if (calls <= 2) {
             const err = new Error('UNAVAILABLE: high demand') as Error & { status?: number };
             err.status = 503;
             throw err;
@@ -878,7 +878,7 @@ describe('Phase 6 Grounded Answers', () => {
     })) {
       events.push(evt);
     }
-    expect(calls).toBe(2);
+    expect(calls).toBe(3);
     expect(events[0]).toEqual({ type: 'delta', text: 'Recovered answer [S1]' });
 
     const downSdk = {
@@ -909,6 +909,22 @@ describe('Phase 6 Grounded Answers', () => {
     expect(captured).toBeInstanceOf(AnswerGenerationError);
     expect((captured as AnswerGenerationError).kind).toBe('upstream_error');
     expect((captured as AnswerGenerationError).message).toMatch(/high demand/i);
+  }, 12000);
+
+  it('respects the original deadline while waiting to retry a 503', async () => {
+    let calls = 0;
+    const client = {
+      models: {
+        async generateContentStream() {
+          calls++;
+          throw Object.assign(new Error('overloaded'), { status: 503 });
+        },
+      },
+    } as unknown as GoogleGenAI;
+    const provider = new GeminiAnswerProvider(testEnv, { client, defaultTimeoutMs: 30 });
+    const stream = provider.streamAnswer({ systemInstruction: 'SYS', userPrompt: 'USER' });
+    await expect(stream[Symbol.asyncIterator]().next()).rejects.toMatchObject({ kind: 'timeout' });
+    expect(calls).toBe(1);
   });
 
   it('flags punctuated vague prompts as needs_more_info without letting trailing punctuation evade detection', () => {
