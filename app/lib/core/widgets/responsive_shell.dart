@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
 import 'package:infra_assist/core/theme/app_theme.dart';
+import 'package:infra_assist/features/auth/account_privacy.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
 
 class _NavTarget {
@@ -148,6 +149,19 @@ class ResponsiveShell extends ConsumerWidget {
                 icon: Icon(
                   isDark ? Icons.light_mode_outlined : Icons.dark_mode_outlined,
                 ),
+              ),
+              IconButton(
+                tooltip: 'Account and privacy',
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  barrierDismissible: false,
+                  builder: (_) => AccountPrivacyDialog(
+                    id: authState.userId ?? '',
+                    email: authState.email ?? '',
+                    admin: authState.isAdmin,
+                  ),
+                ),
+                icon: const Icon(Icons.account_circle_outlined),
               ),
               IconButton(
                 tooltip: 'Sign out',

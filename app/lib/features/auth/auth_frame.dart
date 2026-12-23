@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:infra_assist/features/auth/account_privacy.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
 import 'package:infra_assist/features/auth/email_links.dart';
 
@@ -130,7 +131,13 @@ class AuthFrame extends StatelessWidget {
                             horizontal: wide ? 48 : inset,
                             vertical: wide ? 42 : 26,
                           ),
-                          child: AutofillGroup(child: child),
+                          child: Column(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              AutofillGroup(child: child),
+                              const PrivacyLink(),
+                            ],
+                          ),
                         ),
                       ),
                     ],

@@ -384,7 +384,9 @@ export function inferFailureLabel(params: {
   hasOutdatedWarning?: boolean;
 }): EvalFailureLabel | null {
   if (params.status === 'error') {
-    return 'unsupported_inference';
+    // Provider and transport failures already contribute to errorCount.
+    // There is no completed answer to classify as a reasoning failure.
+    return null;
   }
   if (params.isUnsupported) {
     return params.refusalCorrect ? null : 'unsupported_inference';

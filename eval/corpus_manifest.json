@@ -1,6 +1,6 @@
 {
-  "version": "1.1",
-  "description": "Verified 20-document official infrastructure corpus for InfraAssist demo scenarios",
+  "version": "1.2",
+  "description": "22 official infrastructure documents for InfraAssist demo scenarios",
   "documents": [
     {
       "id": "DOC-01",
@@ -181,6 +181,24 @@
       "docType": "html",
       "sourceUrl": "https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/overview",
       "scenario": "vda_registration_failure"
+    },
+    {
+      "id": "DOC-21",
+      "title": "Install and Configure DNS Server on Windows Server",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows-server/networking/dns/quickstart-install-configure-dns-server",
+      "scenario": "dns_resolution_failure"
+    },
+    {
+      "id": "DOC-22",
+      "title": "Set Up DNS Forwarding in Windows Server",
+      "product": "Windows Server",
+      "version": "2022",
+      "docType": "html",
+      "sourceUrl": "https://learn.microsoft.com/en-us/windows-server/networking/dns/configure-dns-forwarding",
+      "scenario": "dns_resolution_failure"
     }
   ]
 }

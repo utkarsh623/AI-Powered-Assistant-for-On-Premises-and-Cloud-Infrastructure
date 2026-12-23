@@ -439,6 +439,8 @@ describe('Phase 9 evaluation dataset and metrics', () => {
       expect(errorRun.results).toHaveLength(1);
       expect(errorRun.results[0]?.status).toBe('error');
       expect(errorRun.summary.errorCount).toBe(1);
+      expect(errorRun.results[0]?.failureLabel).toBeNull();
+      expect(errorRun.summary.failureBreakdown.unsupported_inference).toBe(0);
     } finally {
       rmSync(tempOutDir, { recursive: true, force: true });
     }

@@ -171,6 +171,14 @@ $stamp = Get-Date -Format "yyyyMMdd-HHmm"
 
 ---
 
+### Account deletion and privacy
+
+Deploy `supabase/functions/delete-account/index.ts` to the same project as Auth using `supabase functions deploy delete-account --project-ref <project-ref>` from the repository root. Keep JWT verification enabled. Database migrations alone do not deploy functions. Only the Edge Function uses the server-side service role. The app reauthenticates through Supabase Auth and never sends the password to Render.
+
+Confirm that anonymous requests return 401, a mismatched confirmation is rejected and a disposable standard user can remove their own profile, chats and feedback. Never test deletion using an operator or an administrator account. Verify the return to sign-in on the web and on Android. For a new site, update the privacy link in `app/lib/features/auth/account_privacy.dart` and verify `/privacy.html#delete-account` before distribution.
+
+For this deployment, Gmail SMTP was tested for low-volume confirmation. Check the actual Auth limits in Supabase before inviting more users. Use a monitored sender and review negative feedback tagged `[Safety report]` in the administrator dashboard.
+
 ## 6. Demo-Day Checklist
 
 - [ ] **T-24 Hours:** Confirm Supabase project is active (not paused); run manual DB backup (`db dump`); confirm at least one admin account and one non-admin test account sign in cleanly; verify all demo documents (`Windows Server`, `Azure`, `Citrix`, `Networking`) show status `ready` and coverage report is populated.

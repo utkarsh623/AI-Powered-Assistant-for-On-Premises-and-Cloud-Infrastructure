@@ -1,4 +1,4 @@
-# Curated Official Document Corpus (20 Verified Documents)
+# Curated Official Document Corpus (22 Verified Documents)
 
 This starter corpus spans **Windows Server, Azure, Citrix, Networking, and Virtualization**, covering all four thesis demonstration scenarios and setup prerequisites using verified HTTP 200 official URLs.
 
@@ -6,7 +6,7 @@ This starter corpus spans **Windows Server, Azure, Citrix, Networking, and Virtu
 
 | Demo Scenario | Covered By Document IDs |
 | :--- | :--- |
-| **1. DNS Resolution Failure** | `DOC-01`, `DOC-02`, `DOC-03`, `DOC-04`, `DOC-05`, `DOC-06` |
+| **1. DNS Resolution Failure** | `DOC-01`, `DOC-02`, `DOC-03`, `DOC-04`, `DOC-05`, `DOC-06`, `DOC-21`, `DOC-22` |
 | **2. Unreachable Service Endpoint** | `DOC-07`, `DOC-08`, `DOC-09`, `DOC-10`, `DOC-11`, `DOC-12`, `DOC-13`, `DOC-14` |
 | **3. Certificate Warning** | `DOC-15`, `DOC-16` |
 | **4. Virtual Desktop Registration Failure** | `DOC-17`, `DOC-18`, `DOC-19`, `DOC-20` |
@@ -19,7 +19,7 @@ This starter corpus spans **Windows Server, Azure, Citrix, Networking, and Virtu
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
 | `DOC-01` | Troubleshooting Guidance: DNS | Windows Server | 2022 | HTML | Scenario 1: DNS client/server checks | `https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/troubleshoot-dns-guidance` |
 | `DOC-02` | DNS Client Resolution Timeouts | Windows Server | 2022 | HTML | Scenario 1: Resolver timeouts & retries | `https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-client-resolution-timeouts` |
-| `DOC-03` | DNS Queries to Some Domains Fail | Windows Server | 2022 | HTML | Scenario 1: Recursion & forwarder failures | `https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-name-queries-not-success` |
+| `DOC-03` | DNS Queries to Some Domains Fail | Windows Server | 2022 | HTML | Scenario 1: EDNS0 and oversized packets | `https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-name-queries-not-success` |
 | `DOC-04` | Error 0xA8B When Resolving DNS Names | Windows Server | 2022 | HTML | Scenario 1: Error code `0xA8B` DNS check | `https://learn.microsoft.com/en-us/troubleshoot/windows-server/active-directory/error-0xa8b-resolve-dns-fail` |
 | `DOC-05` | Azure Private Endpoint DNS Zone Values | Azure | current | HTML | Scenario 1: Cloud Private Link DNS zones | `https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns` |
 | `DOC-06` | Azure Private Endpoint DNS Integration | Azure | current | HTML | Scenario 1: Private DNS setup & verification | `https://learn.microsoft.com/en-us/azure/private-link/private-endpoint-dns-integration` |
@@ -37,3 +37,5 @@ This starter corpus spans **Windows Server, Azure, Citrix, Networking, and Virtu
 | `DOC-18` | Delivery Controllers | Citrix | 2402 LTSR | HTML | Scenario 4: Controller setup & discovery | `https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/manage-deployment/delivery-controllers.html` |
 | `DOC-19` | Install VDAs | Citrix | 2402 LTSR | HTML | Scenario 4: Setup prerequisites & ports | `https://docs.citrix.com/us/en/citrix-virtual-apps-desktops/2402-ltsr/install-configure/install-vdas.html` |
 | `DOC-20` | Hyper-V Virtualization Overview | Virtualization | Windows Server 2022 | HTML | Scenario 4: Hypervisor VM prerequisites | `https://learn.microsoft.com/en-us/windows-server/virtualization/hyper-v/overview` |
+| `DOC-21` | Install and Configure DNS Server on Windows Server | Windows Server | 2022 | HTML | DNS server setup and forwarding | `https://learn.microsoft.com/en-us/windows-server/networking/dns/quickstart-install-configure-dns-server` |
+| `DOC-22` | Set Up DNS Forwarding in Windows Server | Windows Server | 2022 | HTML | DNS server setup and forwarding | `https://learn.microsoft.com/en-us/windows-server/networking/dns/configure-dns-forwarding` |

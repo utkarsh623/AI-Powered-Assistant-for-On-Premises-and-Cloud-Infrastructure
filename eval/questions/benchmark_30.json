@@ -1,7 +1,7 @@
 {
-  "version": "1.0",
+  "version": "1.1",
   "split": "test",
-  "description": "30 reviewed thesis evaluation questions (10 setup, 10 troubleshooting, 5 error_message, 5 deliberately unsupported) aligned with the 20 curated official documents.",
+  "description": "30 thesis evaluation questions (10 setup, 10 troubleshooting, 5 error_message, 5 deliberately unsupported) aligned with the 22 curated official documents.",
   "counts": {
     "setup": 10,
     "troubleshooting": 10,
@@ -42,7 +42,7 @@
       "symptom": "New internal Windows DNS server needs external name recursion and conditional forwarder setup.",
       "questionText": "What are the prerequisites and steps to configure forwarders or root hints on a Windows Server DNS server so external names resolve reliably?",
       "expectedChecks": "Verify UDP/TCP port 53 outbound firewall access; configure valid upstream DNS forwarders or root hints in DNS Manager; verify recursion is enabled and test external resolution with Resolve-DnsName.",
-      "expectedSource": "https://learn.microsoft.com/en-us/troubleshoot/windows-server/networking/dns-name-queries-not-success",
+      "expectedSource": "https://learn.microsoft.com/en-us/windows-server/networking/dns/quickstart-install-configure-dns-server",
       "isUnsupported": false,
       "split": "test"
     },

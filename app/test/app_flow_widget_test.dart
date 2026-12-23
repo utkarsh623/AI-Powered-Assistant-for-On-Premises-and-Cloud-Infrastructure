@@ -704,6 +704,12 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.byType(NavigationBar), findsOneWidget);
 
+      await tester.tap(find.byTooltip('Account and privacy'));
+      await tester.pumpAndSettle();
+      expect(find.text('Privacy policy'), findsOneWidget);
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+
       // Sign out returns to login
       await tester.tap(find.byIcon(Icons.logout_rounded));
       await tester.pumpAndSettle();
@@ -806,6 +812,16 @@ void main() {
       expect(apiClient.feedbackCalls, 1);
       expect(apiClient.lastFeedbackRating, 1);
       expect(apiClient.lastFeedbackComment, 'Clear steps and source!');
+
+      final flag = find.byTooltip('Report unsafe or offensive answer');
+      await tester.ensureVisible(flag);
+      await tester.pumpAndSettle();
+      await tester.tap(flag);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Send report'));
+      await tester.pumpAndSettle();
+      expect(apiClient.lastFeedbackRating, -1);
+      expect(apiClient.lastFeedbackComment, '[Safety report]');
 
       // Switch to History -> Rename and Delete conversation
       await tester.tap(find.text('History'));

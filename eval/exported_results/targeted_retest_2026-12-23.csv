@@ -1,0 +1,7 @@
+"questionId","status","latencyMs","hitAtK","citationSupportRate"
+"EQ-01","answered","4794","True","0.944"
+"EQ-02","answered","3408","True","0.737"
+"EQ-11","answered","11685","True","0.842"
+"EQ-15","answered","5187","True","0.81"
+"EQ-17","answered","7001","True","0.882"
+"EQ-25","error","3928","True","0"

@@ -19,21 +19,38 @@ class FeedbackBar extends StatefulWidget {
 class _FeedbackBarState extends State<FeedbackBar> {
   bool _submitting = false;
 
-  Future<void> _handleVote(int rating) async {
+  Future<void> _handleVote(int rating, {bool report = false}) async {
     final hint = rating == -1
         ? 'What was missing or unclear? (optional)'
         : 'What worked well? (optional)';
-    final comment = await _promptOptionalComment(optionalHint: hint);
+    final comment = await showDialog<String>(
+      context: context,
+      builder: (_) => _FeedbackCommentDialog(
+        report: report,
+        optionalHint: report
+            ? 'What made this unsafe or offensive? (optional)'
+            : hint,
+      ),
+    );
     if (!mounted || comment == null) {
       return;
     }
 
     setState(() => _submitting = true);
     try {
-      await widget.onSubmitFeedback(rating, comment);
+      await widget.onSubmitFeedback(
+        rating,
+        report ? '[Safety report] $comment'.trim() : comment,
+      );
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Feedback recorded. Thank you!')),
+          SnackBar(
+            content: Text(
+              report
+                  ? 'Report sent for review.'
+                  : 'Feedback recorded. Thank you!',
+            ),
+          ),
         );
       }
     } catch (err) {
@@ -47,15 +64,6 @@ class _FeedbackBarState extends State<FeedbackBar> {
         setState(() => _submitting = false);
       }
     }
-  }
-
-  Future<String?> _promptOptionalComment({
-    String optionalHint = 'What was missing or unclear? (optional)',
-  }) {
-    return showDialog<String?>(
-      context: context,
-      builder: (_) => _FeedbackCommentDialog(optionalHint: optionalHint),
-    );
   }
 
   @override
@@ -89,14 +97,23 @@ class _FeedbackBarState extends State<FeedbackBar> {
             color: scheme.onSurfaceVariant,
           ),
         ),
+        IconButton(
+          tooltip: 'Report unsafe or offensive answer',
+          onPressed: _submitting ? null : () => _handleVote(-1, report: true),
+          icon: const Icon(Icons.outlined_flag, size: 20),
+        ),
       ],
     );
   }
 }
 
 class _FeedbackCommentDialog extends StatefulWidget {
-  const _FeedbackCommentDialog({required this.optionalHint});
+  const _FeedbackCommentDialog({
+    required this.optionalHint,
+    required this.report,
+  });
 
+  final bool report;
   final String optionalHint;
 
   @override
@@ -115,7 +132,7 @@ class _FeedbackCommentDialogState extends State<_FeedbackCommentDialog> {
   @override
   Widget build(BuildContext context) {
     return AlertDialog(
-      title: const Text('Answer feedback'),
+      title: Text(widget.report ? 'Report this answer' : 'Answer feedback'),
       content: TextField(
         controller: _controller,
         autofocus: true,
@@ -133,7 +150,7 @@ class _FeedbackCommentDialogState extends State<_FeedbackCommentDialog> {
         ),
         FilledButton(
           onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-          child: const Text('Submit'),
+          child: Text(widget.report ? 'Send report' : 'Submit'),
         ),
       ],
     );
