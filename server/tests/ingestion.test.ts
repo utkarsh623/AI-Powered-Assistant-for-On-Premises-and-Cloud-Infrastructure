@@ -402,6 +402,16 @@ describe('Phase 4 Document Ingestion', () => {
     expect(extracted.markdown).toContain('WARNING:');
   });
 
+  it('keeps commands and caution labels in short HTML fragments', () => {
+    const result = extractHtmlToMarkdown(
+      '<nav>Site menu</nav><h1>Setup</h1><div class="caution"><p>Review first.</p>' +
+        '<pre><code>Get-Service DNS</code></pre></div><script>discardMe()</script>'
+    );
+    expect(result.markdown).toContain('CAUTION:');
+    expect(result.markdown).toContain('Get-Service DNS');
+    expect(result.markdown).not.toMatch(/Site menu|discardMe/);
+  });
+
   it('extracts text from a valid PDF buffer using unpdf', async () => {
     const pdfBuf = buildMinimalValidPdf('Windows Server DNS Resolution Check Event 1014');
     const extracted = await extractPdfToMarkdown(pdfBuf, 'DNS PDF');

@@ -8,7 +8,7 @@ InfraAssist is a strictly advisory RAG assistant for Windows Server, Azure, Citr
 
 ### Sign Up, Sign In & Password Reset
 1. Open the hosted **Firebase Web URL** (or launch the signed **InfraAssist Android APK**).
-2. New users click **Create account** -> enter name, email, and password (minimum 6 characters).
+2. Choose **Create account**, enter your name, email and a password of at least 8 characters. If prompted, open the latest confirmation link in the same browser or app. Use **Resend confirmation email** or **Change email address** if needed. A confirmed session opens the assistant.
 3. Existing users enter email and password -> click **Sign in**.
 4. **Password Recovery:** Click **Forgot password?**, submit your email, and open the reset link:
    - On Web: opens `/auth/update-password` to set a new password.
@@ -23,11 +23,11 @@ InfraAssist is a strictly advisory RAG assistant for Windows Server, Azure, Citr
 1. Optionally select **Product** (`Windows Server`, `Azure`, `Citrix`, `Networking`, `Virtualization`) and **Version** (`2022`, `2402 LTSR`, `current`, etc.), or leave both on **All / Auto** so InfraAssist detects context automatically.
 2. Click one of the starter **Demo Scenario** chips (DNS Resolution Failure, Unreachable Endpoint, Certificate Warning, VDA Registration Failure) or type your plain-language question and press **Ask** (`Enter` or Send).
 3. Watch tokens stream live in **8 structured sections**: *Summary*, *Possible causes* (distinguishing observed vs. suspected facts), *Prerequisites*, *Checks in order*, *Verification*, *Cautions* (disruptive actions marked *"review with a qualified engineer"*), *When to escalate*, and *Sources*.
-4. Click **Stop** anytime while streaming; click **Copy command** on any fenced PowerShell/CLI block to copy safely.
+4. Use **Stop** to interrupt an answer. After completion, **Copy answer** copies the whole response and **Copy command** copies a single command. Check the source and review any operational changes with a qualified engineer.
 5. **Quota & Reliability Notices:** Your remaining shared daily allowance (`used/limit left today`) appears in the top bar. If free-tier API hosting is waking up from idle sleep, InfraAssist displays a *"Server is waking up"* banner with **Retry**.
 
 ### Understanding Answer Status Badges
-- **`Answered`:** Retrieved documentation exceeded the minimum evidence threshold and `[S#]` citations passed post-stream verification.
+- **`Answered`** means generation finished. Check the citation status separately and inspect the linked passages before acting.
 - **`Needs more info`:** Your question omitted product, version, error code, or symptom details — follow the clarifying prompts shown.
 - **`Insufficient evidence`:** No curated documentation supports the query (or a prompt-injection attempt was rejected) — InfraAssist refuses rather than guessing commands, and recommends escalation.
 
@@ -36,11 +36,12 @@ InfraAssist is a strictly advisory RAG assistant for Windows Server, Azure, Citr
 - Click the **thumbs up / thumbs down** icon below an assistant message to submit an accuracy rating and optional comment.
 
 ### Managing Conversation History (**History**)
+- Search loaded conversations by title, product or version. Choose **Load older conversations** to expand the search.
 - Open **History** from the left rail (desktop/tablet) or bottom bar (mobile) to reload past threads, rename titles (**Edit** icon), or delete threads (**Trash** icon with confirmation).
 
 ### Privacy-First Log Troubleshooting (**Logs**)
 Use synthetic/non-production logs only. Never upload real passwords or unapproved customer data.
-1. **Step 1 (Local Input):** Upload a `.log` or `.txt` file (`<= 256 KB`), paste lines locally, or click a **Synthetic Sample** chip, then click **Redact and preview**.
+1. Upload a `.log` or `.txt` file up to 256 KB, or paste text or load a synthetic sample and click **Redact and preview**. The raw input goes to the InfraAssist server for redaction.
    - InfraAssist validates the file type/UTF-8 content and strips passwords, private keys, API keys/tokens, JWTs, SAS keys, emails, IPs, and hostnames on-server in memory, discarding the raw buffer immediately (`Raw upload deleted`, `0 external AI calls made`).
 2. **Step 2 (Inspect & Approve):** Review the extracted timestamps, log levels, error codes (`0x80090322`), Event IDs (`1014`, `1022`), and `[REDACTED_*]` placeholders. Edit lines or add an optional question if needed.
 3. **Step 3 (Approve & Troubleshoot with RAG):** Click **Approve & Troubleshoot with RAG** to run defensive re-redaction + hybrid search and view cited troubleshooting guidance.

@@ -36,8 +36,11 @@ This guide covers end-to-end free-tier deployment across **Supabase**, **Render*
 3. Configure **Supabase Dashboard -> Authentication -> URL Configuration**:
    - **Site URL:** `https://<your-firebase-project-id>.web.app`
    - **Redirect URLs:**
+     - `https://<your-firebase-project-id>.web.app/`
      - `https://<your-firebase-project-id>.web.app/auth/update-password`
+     - `io.infraassist.app://confirm-email`
      - `io.infraassist.app://reset-password`
+     - `http://localhost:3000/` *(optional local dev)*
      - `http://localhost:3000/auth/update-password` *(optional local dev)*
 4. Sign up your admin account via the app or Auth dashboard, then promote it using `supabase/seed.sql` in SQL Editor.
 5. Verify live RLS isolation and populate corpus + held-out eval baseline:
@@ -82,7 +85,7 @@ firebase deploy --only hosting
 ```
 
 ### 2.4 Android App (App Name, Icon & Signed Release APK)
-- Manifest label (`InfraAssist`), `INTERNET` permission, and deep-link `<intent-filter>` (`io.infraassist.app://reset-password`) live in [AndroidManifest.xml](../app/android/app/src/main/res/../../AndroidManifest.xml).
+- Manifest label (`InfraAssist`), `INTERNET` permission, and deep-link `<intent-filter>` (`io.infraassist.app://confirm-email` and `io.infraassist.app://reset-password`) live in [AndroidManifest.xml](../app/android/app/src/main/res/../../AndroidManifest.xml).
 - Branded launcher icons (`mipmap-*` PNGs + `mipmap-anydpi-v26/ic_launcher.xml` adaptive icon) are configured in `app/android/app/src/main/res/`.
 - [build.gradle.kts](../app/android/app/build.gradle.kts) reads untracked `app/android/key.properties` OR `INFRAASSIST_KEYSTORE_*` CI env vars and **refuses release builds if signing credentials are missing** so debug keys never sign production APKs.
 

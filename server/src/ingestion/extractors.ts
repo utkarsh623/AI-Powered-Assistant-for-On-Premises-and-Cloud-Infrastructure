@@ -1,6 +1,5 @@
 import { createHash } from 'node:crypto';
 import { Readability } from '@mozilla/readability';
-import * as cheerio from 'cheerio';
 import { parseHTML } from 'linkedom';
 import TurndownService from 'turndown';
 import { extractText, getDocumentProxy } from 'unpdf';
@@ -262,35 +261,43 @@ export function extractHtmlToMarkdown(
   rawHtml: string,
   fallbackTitle = 'HTML Document'
 ): ExtractedDocument {
-  const $ = cheerio.load(rawHtml);
-  $(NOISE_SELECTORS).remove();
+  // Parse both complete vendor pages and uploaded HTML fragments.
+  const html = /<html[\s>]/i.test(rawHtml)
+    ? rawHtml
+    : `<html><head></head><body>${rawHtml}</body></html>`;
+  const { document } = parseHTML(html);
+  for (const element of document.querySelectorAll(NOISE_SELECTORS)) {
+    element.remove();
+  }
 
-  // Preserve Microsoft Learn / Docusaurus / Bootstrap admonition labels inside blockquotes
-  $('.NOTE, .WARNING, .CAUTION, .IMPORTANT, .TIP, [role="alert"], [role="note"]').each(
-    (_idx, el) => {
-      const tag = $(el);
-      const cls = (tag.attr('class') ?? '').toUpperCase();
-      const label = ['WARNING', 'CAUTION', 'IMPORTANT', 'TIP', 'NOTE'].find((k) => cls.includes(k));
-      if (label && el.tagName.toLowerCase() !== 'blockquote') {
-        const inner = tag.html() ?? '';
-        tag.replaceWith(`<blockquote><p><strong>${label}:</strong></p>${inner}</blockquote>`);
-      }
-    }
-  );
+  // Preserve vendor callouts as blockquotes, including nested commands.
+  const labels = ['WARNING', 'CAUTION', 'IMPORTANT', 'TIP', 'NOTE'];
+  for (const element of document.querySelectorAll('[class], [role="alert"], [role="note"]')) {
+    const classes = (element.getAttribute('class') ?? '').toUpperCase().split(/\s+/);
+    const label = labels.find((name) => classes.includes(name));
+    if (!label || element.tagName === 'BLOCKQUOTE') continue;
+    const quote = document.createElement('blockquote');
+    const heading = document.createElement('p');
+    const strong = document.createElement('strong');
+    strong.textContent = `${label}:`;
+    heading.appendChild(strong);
+    quote.appendChild(heading);
+    while (element.firstChild) quote.appendChild(element.firstChild);
+    element.replaceWith(quote);
+  }
 
-  const cleanedHtml = $.html();
-  const { document } = parseHTML(cleanedHtml);
+  // Readability mutates its input. Snapshot the fallback first.
+  const pageTitle = document.querySelector('title')?.textContent?.trim();
+  const fallbackMain =
+    document.querySelector('main')?.innerHTML ||
+    document.querySelector('article')?.innerHTML ||
+    document.body.innerHTML;
   const reader = new Readability(
     document as unknown as ConstructorParameters<typeof Readability>[0],
     { keepClasses: true }
   );
   const article = reader.parse();
 
-  const fallbackMain =
-    $('main').first().html() ||
-    $('article').first().html() ||
-    $('body').first().html() ||
-    cleanedHtml;
   const targetHtml =
     article?.content && article.content.trim().length > 0 ? article.content : fallbackMain;
 
@@ -303,10 +310,7 @@ export function extractHtmlToMarkdown(
   }
 
   const title =
-    article?.title?.trim() ||
-    $('title').first().text().trim() ||
-    extractFirstHeading(markdown) ||
-    fallbackTitle;
+    article?.title?.trim() || pageTitle || extractFirstHeading(markdown) || fallbackTitle;
 
   return {
     title,

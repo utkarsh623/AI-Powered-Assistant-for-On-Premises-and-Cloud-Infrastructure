@@ -95,9 +95,11 @@ Create a local untracked `app/env.json` copied from `app/env.example.json`:
 *(When testing Android emulator against local Express, set `API_BASE_URL` to `http://10.0.2.2:8080`.)*
 
 Add these **Redirect URLs** in **Supabase Dashboard -> Authentication -> URL Configuration**:
-- Local Web: `http://localhost:3000/auth/update-password` (matching `flutter run -d chrome --web-port=3000`)
-- Production Web: `https://<your-firebase-site>.web.app/auth/update-password`
-- Android deep link: `io.infraassist.app://reset-password`
+- Local Web: `http://localhost:3000/` and `http://localhost:3000/auth/update-password` (matching `flutter run -d chrome --web-port=3000`)
+- Production Web: `https://<your-firebase-site>.web.app/` and `https://<your-firebase-site>.web.app/auth/update-password`
+- Android deep links: `io.infraassist.app://confirm-email` and `io.infraassist.app://reset-password`
+
+Use the production web root as the Site URL. Keep the Supabase confirmation URL in the email templates so the service can verify the link before redirecting. Signup and resend use the web root. Only a verified recovery session opens the password update screen. Changes to `supabase/config.jsonc` cover local development. Verify the hosted allowlist separately.
 
 Run tests and platform builds:
 ```powershell

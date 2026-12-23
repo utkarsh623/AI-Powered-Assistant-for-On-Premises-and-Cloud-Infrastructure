@@ -72,7 +72,7 @@
 | **API7: Server-Side Request Forgery (SSRF)** | URL import enforces `https:`, rejects raw IPs/`localhost`/`.local`/`.internal`, validates DNS via `assertPublicDnsResolution` on every redirect hop (`redirect: 'manual'`, max `3` hops). | Verified HTTP `302 -> http://169.254.169.254/...` redirects are aborted in `security.owasp.test.ts`. |
 | **API8: Security Misconfiguration** | `helmet()`, `x-powered-by` disabled, explicit CORS origin allow-list (`403 CORS_ORIGIN_DENIED`), generic 5xx error envelope (`expose: false`), Pino log header/secret redaction, Multer raw buffer zeroing. | **Fixed (Finding):** Added `Cache-Control: no-store` header across authenticated `/api/v1/*` routes and `finally { req.file.buffer.fill(0); }` scrubbing in `adminDocuments.uploadDocument`. |
 | **API9: Improper Inventory Management** | All active endpoints are versioned under `/api/v1/*` and exported in `docs/openapi.yaml` (`GET /api/v1/openapi.json`). | No shadow or unversioned mutation endpoints exist. |
-| **API10: Unsafe Consumption of APIs** | External documentation HTML/PDFs pass magic-byte validation, Cheerio/Readability sanitization, citation/URL verification against retrieved chunks, and prompt-injection delimiters. | Streaming byte-cap + HTML DOM stripping verified. |
+| **API10: Unsafe Consumption of APIs** | External documentation HTML/PDFs pass magic-byte validation, LinkeDOM/Readability sanitization, citation/URL verification against retrieved chunks, and prompt-injection delimiters. | Streaming byte-cap + HTML DOM stripping verified. |
 
 ---
 

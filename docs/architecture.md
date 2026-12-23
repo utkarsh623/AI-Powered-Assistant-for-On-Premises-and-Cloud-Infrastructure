@@ -19,7 +19,7 @@ flowchart TD
 
   subgraph APIServer["Backend API (Node.js 24 LTS + Express 5 + TypeScript)"]
     Middleware["Helmet, CORS, Pino Redaction, Request ID, JWT Auth, Rate Limiter, Shared Quota"]
-    Ingestion["Ingestion Pipeline (unpdf, Cheerio, Readability, Turndown, Section Chunker)"]
+    Ingestion["Ingestion Pipeline (unpdf, LinkeDOM, Readability, Turndown, Section Chunker)"]
     Retriever["Hybrid Retriever (Query Analyzer, RRF Postprocessor, Version Checks)"]
     Grounded["Grounded Chat Responder (System Prompt, Guards, SSE Stream, Citation Verifier)"]
     LogSanitizer["Log Analyzer (Memory Buffer Scrub, Secret Redactor, Signal Extractor)"]
@@ -310,5 +310,5 @@ flowchart LR
 
 - **Authentication & Role Separation:** Flutter communicates with Supabase directly *only* for authentication (sign up, login, logout, password recovery redirects on Web and Android custom URI scheme `io.infraassist.app://reset-password`). All application queries and AI workflows route through Express 5 under `/api/v1`.
 - **Database Schema & RLS Security:** Core 12-table schema, `pgvector` HNSW cosine index, FTS GIN index, trigram exact-code index, `hybrid_search` Reciprocal Rank Fusion function, private `knowledge-docs` Storage bucket, and least-privilege RLS policies (`private.is_admin()`). See [decisions.md](decisions.md) (`ADR-002`, `ADR-004`).
-- **Express 5 API & Ingestion:** Fail-fast Zod `.strict()` schema validation, Helmet headers, strict CORS allow-lists, per-user rate limits, shared `chat + logs` UTC-day quota enforcement, Pino credential redaction, bounded remote URL SSRF checks (manual redirects + public DNS checks on every hop + streaming byte cap), HTML DOM cleaning (`Cheerio` + `Readability` + `Turndown`), PDF extraction (`unpdf`), and section-aware chunking with resumable tracked jobs (`ADR-006`, `ADR-017`, `ADR-018`).
+- **Express 5 API & Ingestion:** Fail-fast Zod `.strict()` schema validation, Helmet headers, strict CORS allow-lists, per-user rate limits, shared `chat + logs` UTC-day quota enforcement, Pino credential redaction, bounded remote URL SSRF checks (manual redirects + public DNS checks on every hop + streaming byte cap), HTML DOM cleaning (`LinkeDOM` + `Readability` + `Turndown`), PDF extraction (`unpdf`), and section-aware chunking with resumable tracked jobs (`ADR-006`, `ADR-017`, `ADR-018`).
 - **Evaluation & Quality Gates:** Automated 30-question test split + 10-question tuning split evaluation runner (`server/src/evaluation/`), isolated chunk-size corpus testing, separated human `0–2` vs. AI-judge scores, formula-safe CSV export, OWASP API Top 10 regression suite, 10-concurrent-user free-tier verification, Git-history secret scanner, and CI-gated deployment (`deploy.yml` requiring passing `ci.yml`).

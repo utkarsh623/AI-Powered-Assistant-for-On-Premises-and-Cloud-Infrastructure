@@ -75,6 +75,13 @@ class ResponsiveShell extends ConsumerWidget {
       ],
     ];
 
+    void navigate(int index) {
+      final messenger = ScaffoldMessenger.of(context);
+      messenger.clearSnackBars();
+      messenger.removeCurrentSnackBar();
+      context.go(targets[index].path);
+    }
+
     var selectedIndex = targets.indexWhere(
       (t) => currentPath.startsWith(t.path),
     );
@@ -169,8 +176,7 @@ class ResponsiveShell extends ConsumerWidget {
                           scrollable: true,
                           selectedIndex: selectedIndex,
                           labelType: NavigationRailLabelType.all,
-                          onDestinationSelected: (idx) =>
-                              context.go(targets[idx].path),
+                          onDestinationSelected: navigate,
                           destinations: <NavigationRailDestination>[
                             for (final target in targets)
                               NavigationRailDestination(
@@ -193,7 +199,7 @@ class ResponsiveShell extends ConsumerWidget {
               : NavigationBar(
                   selectedIndex: selectedIndex,
                   labelBehavior: NavigationDestinationLabelBehavior.alwaysShow,
-                  onDestinationSelected: (idx) => context.go(targets[idx].path),
+                  onDestinationSelected: navigate,
                   destinations: <NavigationDestination>[
                     for (final target in targets)
                       NavigationDestination(

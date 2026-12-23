@@ -148,6 +148,13 @@
 
 ---
 
+## Feature review and release verification
+
+- See [feature verification](feature-verification.md) for the seven objectives, test evidence and remaining review work.
+- Signup and resend now use separate callbacks from password recovery. Normal sessions cannot reach the update form via old links.
+- The local release checks passed for 64 server tests, 26 Flutter unit and widget tests, one simulated end-to-end workflow, static analysis, dependency and secret scans, and web and Android builds.
+- HTML ingestion now uses LinkeDOM for cleanup and Readability for article extraction. The tests cover full pages and short fragments with commands and warnings.
+
 ## How a New Session Should Resume
 1. Read `docs/PROGRESS.md` and `docs/decisions.md`.
 2. Check `git log -n 5` and `git status`.

@@ -39,7 +39,7 @@ All reference repositories used for structure, patterns, and tooling are recorde
 | Repository | Approx. Stars (Checked 13 Dec 2026) | License | What Was Referenced / Used |
 | :--- | :--- | :--- | :--- |
 | [unjs/unpdf](https://github.com/unjs/unpdf) | ~1.3k | MIT | `getDocumentProxy` and per-page `extractText` for server-side PDF extraction. |
-| [cheeriojs/cheerio](https://github.com/cheeriojs/cheerio) | ~30.6k | MIT | Removal of navigation, headers, footers, scripts, and conversion of callout boxes before Readability. |
+| [LinkeDOM](https://github.com/WebReflection/linkedom) | — | ISC | Parses HTML, removes navigation elements and preserves warnings and commands for Readability. |
 | [mozilla/readability](https://github.com/mozilla/readability) | ~11.5k | Apache-2.0 | Main-article DOM extraction paired with lightweight `linkedom`. |
 | [mixmark-io/turndown](https://github.com/mixmark-io/turndown) | ~11.5k | MIT | HTML-to-Markdown conversion with custom fenced-code and GFM table rules. |
 | [expressjs/multer](https://github.com/expressjs/multer) | ~12.1k | MIT | `multipart/form-data` memory-buffered upload middleware bounded by `MAX_UPLOAD_MB`. |

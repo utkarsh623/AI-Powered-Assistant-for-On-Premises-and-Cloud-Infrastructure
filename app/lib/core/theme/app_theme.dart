@@ -83,9 +83,6 @@ class AppTheme {
           fontSize: 12,
         ),
       ),
-      snackBarTheme: const SnackBarThemeData(
-        behavior: SnackBarBehavior.floating,
-      ),
       // Enforce >= 48x48dp tap targets cleanly on both Android and Web/Desktop.
       materialTapTargetSize: MaterialTapTargetSize.padded,
       visualDensity: VisualDensity.standard,

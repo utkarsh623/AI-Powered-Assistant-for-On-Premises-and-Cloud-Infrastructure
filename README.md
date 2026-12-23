@@ -129,8 +129,9 @@ cd ..
 *(If your hosted Postgres project restricts automated DDL on `storage.objects` policies, copy lines 431–482 from [supabase/migrations/20261213151344_rls_grants_and_storage.sql](supabase/migrations/20261213151344_rls_grants_and_storage.sql) into the Supabase SQL Editor and run once.)*
 
 Configure **Supabase Dashboard -> Authentication -> URL Configuration**:
+- Set the Site URL to the web app root. Allow `http://localhost:3000/` and `https://<firebase-site>.web.app/` for signup and resend.
 - Add Web password reset redirect: `http://localhost:3000/auth/update-password` (and production `https://<firebase-site>.web.app/auth/update-password`)
-- Add Android deep link redirect: `io.infraassist.app://reset-password`
+- Allow both Android callbacks, `io.infraassist.app://confirm-email` for signup and `io.infraassist.app://reset-password` for recovery.
 
 Sign up your administrator email in the app or Supabase Auth Dashboard, then run [supabase/seed.sql](supabase/seed.sql) in the SQL Editor to promote that user to `role = 'admin'`.
 
@@ -170,7 +171,7 @@ cd server
 npm run format:check
 npm run lint
 npm run typecheck
-npm test                           # 14 Vitest files / 57 tests (unit, API, OWASP, 10-user concurrency, E2E)
+npm test                           # 14 Vitest files / 64 tests (unit, API, OWASP, 10-user concurrency, E2E)
 npm audit --audit-level=moderate   # Verify 0 vulnerable dependencies
 npm run audit:secrets              # Scan full Git history for leaked credentials
 npm run build                      # Compile strict TypeScript to dist/
@@ -186,7 +187,7 @@ npm run eval                       # Reproduces benchmark_30 runs & exports CSV/
 cd app
 dart format --output=none --set-exit-if-changed .
 flutter analyze
-flutter test                       # 22 unit/widget tests (including 2.0x textScaleFactor a11y checks)
+flutter test                       # 26 unit/widget tests (including 2.0x textScaleFactor a11y checks)
 flutter test integration_test/app_e2e_test.dart -d flutter-tester
 flutter build web --release --no-pub --dart-define-from-file=env.json
 ```
@@ -205,6 +206,7 @@ flutter build web --release --no-pub --dart-define-from-file=env.json
 | [docs/user-guide.md](docs/user-guide.md) | Standard user and administrator workflows |
 | [docs/corpus-catalog.md](docs/corpus-catalog.md) | Curated 20-document official starter corpus across all 4 demo scenarios |
 | [docs/test-report.md](docs/test-report.md) | Phase 11 QA matrix, OWASP API Top 10 audit, dependency & secret scans |
+| [docs/feature-verification.md](docs/feature-verification.md) | Semester III objectives, implementation evidence and remaining checks |
 | [docs/evaluation-report.md](docs/evaluation-report.md) | Thesis evaluation design, metrics, tuning protocol, and failure taxonomy |
 | [docs/deployment.md](docs/deployment.md) | Production Render, Firebase, Supabase & Android APK guide, backups, rollbacks, demo checklist |
 | [docs/decisions.md](docs/decisions.md) | Architecture Decision Records (`ADR-001` through `ADR-019`) |
