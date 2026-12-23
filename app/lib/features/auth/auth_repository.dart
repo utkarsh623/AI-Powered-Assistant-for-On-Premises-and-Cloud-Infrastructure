@@ -7,6 +7,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:infra_assist/core/config/app_config.dart';
 import 'package:infra_assist/core/models/api_models.dart';
 import 'package:infra_assist/core/network/api_client.dart';
+import 'package:infra_assist/features/auth/email_links.dart';
 
 enum AuthStatus { loading, unauthenticated, authenticated, passwordRecovery }
 
@@ -119,8 +120,10 @@ String buildPasswordResetRedirectUrl({bool? overrideIsWeb, Uri? baseUri}) =>
     ? '${(baseUri ?? Uri.base).origin}/auth/update-password'
     : 'io.infraassist.app://reset-password';
 
+final authLinkStorage = EmailLinkStorage(SharedPreferencesGotrueAsyncStorage());
+
 class SupabaseAuthRepository implements AuthRepository {
-  SupabaseAuthRepository(this._client) {
+  SupabaseAuthRepository(this._client, this._linkStorage) {
     _sub = _client.auth.onAuthStateChange.listen(
       (data) {
         final session = data.session;
@@ -166,6 +169,7 @@ class SupabaseAuthRepository implements AuthRepository {
   }
 
   final SupabaseClient _client;
+  final EmailLinkStorage _linkStorage;
   final StreamController<AuthEventNotice> _controller =
       StreamController<AuthEventNotice>.broadcast();
   late final StreamSubscription<AuthState> _sub;
@@ -203,11 +207,13 @@ class SupabaseAuthRepository implements AuthRepository {
     required String email,
     required String password,
   }) async {
-    final res = await _client.auth.signUp(
-      email: email.trim(),
-      password: password,
-      data: <String, dynamic>{'name': name.trim()},
-      emailRedirectTo: buildConfirmationRedirectUrl(),
+    final res = await _linkStorage.protect(
+      () => _client.auth.signUp(
+        email: email.trim(),
+        password: password,
+        data: <String, dynamic>{'name': name.trim()},
+        emailRedirectTo: buildConfirmationRedirectUrl(),
+      ),
     );
     // Returns true if session was granted immediately; false if email verification is required.
     return res.session != null;
@@ -215,18 +221,22 @@ class SupabaseAuthRepository implements AuthRepository {
 
   @override
   Future<void> resendConfirmation({required String email}) async {
-    await _client.auth.resend(
-      type: OtpType.signup,
-      email: email.trim(),
-      emailRedirectTo: buildConfirmationRedirectUrl(),
+    await _linkStorage.protect(
+      () => _client.auth.resend(
+        type: OtpType.signup,
+        email: email.trim(),
+        emailRedirectTo: buildConfirmationRedirectUrl(),
+      ),
     );
   }
 
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
-    await _client.auth.resetPasswordForEmail(
-      email.trim(),
-      redirectTo: buildPasswordResetRedirectUrl(),
+    await _linkStorage.protect(
+      () => _client.auth.resetPasswordForEmail(
+        email.trim(),
+        redirectTo: buildPasswordResetRedirectUrl(),
+      ),
     );
   }
 
@@ -252,7 +262,10 @@ final appConfigProvider = Provider<AppConfig>((ref) {
 });
 
 final authRepositoryProvider = Provider<AuthRepository>((ref) {
-  final repo = SupabaseAuthRepository(Supabase.instance.client);
+  final repo = SupabaseAuthRepository(
+    Supabase.instance.client,
+    authLinkStorage,
+  );
   ref.onDispose(repo.dispose);
   return repo;
 });

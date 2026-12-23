@@ -108,6 +108,14 @@ Add these **Redirect URLs** in **Supabase Dashboard -> Authentication -> URL Con
 
 Use the production web root as the Site URL. Keep the Supabase confirmation URL in the email templates so the service can verify the link before redirecting. Web signup and resend use the web root. Android signup and resend use `io.infraassist.app://confirm-email`. Only a verified recovery session opens the password update screen. Verify both Android URLs in the hosted allowlist. A missing confirmation URL can send Android users to the website even if the installed app handles the link. Keep existing production redirects when adding an entry.
 
+### Confirmation emails and rate limits
+
+For a public release, configure a [verified SMTP sender](https://supabase.com/docs/guides/auth/auth-smtp) in the hosted project's Authentication settings. Keep credentials in the provider settings. Disable link tracking for sign-in emails, keep email confirmation enabled, and review **Authentication → Rate Limits → Emails sent** after saving. The built-in sender has a shared project limit and recipient restrictions. Editing the local development configuration will not raise its hosted limit.
+
+The app waits 60 seconds after sending a link to an address. A rejected email request with a specific wait time uses that countdown. A request with no retry time pauses email sends across screens for at least a minute. The countdown controls when the user can retry. The provider may still be at capacity. There are no automatic retries. For a blocked resend, use the last delivered link on the device that requested it.
+
+To verify Android signup, create a fresh account in the signed app, open the delivered confirmation link in Chrome on that Android device and check that InfraAssist shows Chat. Test password recovery separately. A signup error with code `over_email_send_rate_limit` appears in the project's Auth logs. Keep links, tokens and account details out of logs and issue reports.
+
 Run tests and platform builds:
 ```powershell
 cd app

@@ -17,6 +17,7 @@ import 'package:infra_assist/features/auth/auth_repository.dart';
 import 'package:infra_assist/features/chat/chat_controller.dart';
 import 'package:infra_assist/features/logs/logs_controller.dart';
 import 'package:infra_assist/main.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show AuthException;
 
 class _FakeAuthRepository implements AuthRepository {
   _FakeAuthRepository({bool startSignedIn = false}) : _signedIn = startSignedIn;
@@ -25,6 +26,8 @@ class _FakeAuthRepository implements AuthRepository {
   bool _signedIn;
   String? lastPasswordResetEmail;
   String? updatedPassword;
+  AuthException? signupError;
+  int signups = 0;
 
   @override
   Stream<AuthEventNotice> get authEvents => _controller.stream;
@@ -68,7 +71,11 @@ class _FakeAuthRepository implements AuthRepository {
     required String name,
     required String email,
     required String password,
-  }) async => false;
+  }) async {
+    signups++;
+    if (signupError != null) throw signupError!;
+    return false;
+  }
 
   @override
   Future<void> sendPasswordResetEmail({required String email}) async {
@@ -522,10 +529,16 @@ void main() {
     await tester.tap(find.text('Create account'));
     await tester.pumpAndSettle();
     expect(find.text('Check your inbox'), findsOneWidget);
+    expect(find.textContaining('Resend available in'), findsOneWidget);
+    await tester.tap(find.textContaining('Resend available in'));
+    await tester.pump();
+    expect(repo.resentTo, isNull);
+    await tester.pump(const Duration(seconds: 60));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Resend confirmation email'));
     await tester.pumpAndSettle();
     expect(repo.resentTo, 'operator@example.com');
-    expect(find.text('Link sent'), findsOneWidget);
+    expect(find.textContaining('Resend available in'), findsOneWidget);
     await repo.signInWithPassword(
       email: 'operator@example.com',
       password: 'Example123!',
@@ -541,6 +554,63 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('link may have expired'), findsOneWidget);
   });
+
+  testWidgets(
+    'a blocked signup preserves the form and pauses email sends across screens',
+    (tester) async {
+      final repo = _FakeAuthRepository()
+        ..signupError = const AuthException(
+          'email rate limit exceeded',
+          statusCode: '429',
+          code: 'over_email_send_rate_limit',
+        );
+      addTearDown(repo.dispose);
+      await tester.binding.setSurfaceSize(const Size(1100, 800));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            appConfigProvider.overrideWithValue(testConfig),
+            authRepositoryProvider.overrideWithValue(repo),
+            apiClientProvider.overrideWithValue(_FakeApiClient()),
+          ],
+          child: const InfraAssistApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+      final fields = find.byType(TextFormField);
+      await tester.enterText(fields.at(0), 'Test Operator');
+      await tester.enterText(fields.at(1), 'operator@example.com');
+      await tester.enterText(fields.at(2), 'Example123!');
+      await tester.enterText(fields.at(3), 'Example123!');
+      await tester.tap(find.text('Create account'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('sending limit'), findsOneWidget);
+      expect(find.text('operator@example.com'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(repo.signups, 1);
+      expect(find.text('Check your inbox'), findsNothing);
+      await tester.ensureVisible(find.text('Already have an account? Sign in'));
+      await tester.tap(find.text('Already have an account? Sign in'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Forgot password?'));
+      await tester.pumpAndSettle();
+      await tester.enterText(
+        find.byType(TextFormField).first,
+        'operator@example.com',
+      );
+      expect(find.textContaining('Send again in'), findsOneWidget);
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(repo.lastPasswordResetEmail, isNull);
+      await tester.pump(const Duration(seconds: 60));
+      await tester.pumpAndSettle();
+      expect(find.text('Send reset link'), findsOneWidget);
+    },
+  );
 
   test(
     'cancelled streams and signed-out sessions cannot repopulate chat or logs',

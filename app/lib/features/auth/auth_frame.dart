@@ -1,8 +1,7 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
+import 'package:infra_assist/features/auth/email_links.dart';
 
 class ResendConfirmationButton extends ConsumerStatefulWidget {
   const ResendConfirmationButton({required this.emailController, super.key});
@@ -14,16 +13,10 @@ class ResendConfirmationButton extends ConsumerStatefulWidget {
 
 class _ResendState extends ConsumerState<ResendConfirmationButton> {
   bool _busy = false;
-  Timer? _cooldown;
-
-  @override
-  void dispose() {
-    _cooldown?.cancel();
-    super.dispose();
-  }
 
   Future<void> _send() async {
     final email = widget.emailController.text.trim();
+    if (_busy || ref.read(emailSendsProvider).blocked(email)) return;
     final messenger = ScaffoldMessenger.of(context);
     if (!isValidEmail(email)) {
       messenger.showSnackBar(
@@ -33,20 +26,25 @@ class _ResendState extends ConsumerState<ResendConfirmationButton> {
     }
     setState(() => _busy = true);
     try {
-      await ref.read(authRepositoryProvider).resendConfirmation(email: email);
+      await ref
+          .read(emailSendsProvider.notifier)
+          .send(
+            email,
+            () => ref
+                .read(authRepositoryProvider)
+                .resendConfirmation(email: email),
+          );
       if (!mounted) return;
       messenger.showSnackBar(
         const SnackBar(
           content: Text('Check your inbox for the latest confirmation link.'),
         ),
       );
-      _cooldown = Timer(
-        const Duration(seconds: 60),
-        () => setState(() => _cooldown = null),
-      );
     } catch (err) {
       if (mounted) {
-        messenger.showSnackBar(SnackBar(content: Text(formatAuthError(err))));
+        messenger.showSnackBar(
+          SnackBar(content: Text(emailRequestError(err, formatAuthError(err)))),
+        );
       }
     } finally {
       if (mounted) setState(() => _busy = false);
@@ -54,16 +52,25 @@ class _ResendState extends ConsumerState<ResendConfirmationButton> {
   }
 
   @override
-  Widget build(BuildContext context) => TextButton(
-    onPressed: _busy || _cooldown != null ? null : _send,
-    child: Text(
-      _busy
-          ? 'Sending…'
-          : _cooldown != null
-          ? 'Link sent'
-          : 'Resend confirmation email',
-    ),
-  );
+  Widget build(BuildContext context) {
+    final sends = ref.watch(emailSendsProvider);
+    return ValueListenableBuilder(
+      valueListenable: widget.emailController,
+      builder: (context, value, _) {
+        final seconds = sends.remaining(value.text);
+        return TextButton(
+          onPressed: _busy || sends.blocked(value.text) ? null : _send,
+          child: Text(
+            _busy
+                ? 'Sending…'
+                : seconds > 0
+                ? 'Resend available in ${seconds}s'
+                : 'Resend confirmation email',
+          ),
+        );
+      },
+    );
+  }
 }
 
 /// Keep the form first on smaller devices and when the keyboard is open.

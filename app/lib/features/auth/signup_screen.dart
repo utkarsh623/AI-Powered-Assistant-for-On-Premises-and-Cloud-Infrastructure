@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:infra_assist/core/widgets/status_banner.dart';
 import 'package:infra_assist/features/auth/auth_frame.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
+import 'package:infra_assist/features/auth/email_links.dart';
 
 class SignUpScreen extends ConsumerStatefulWidget {
   const SignUpScreen({super.key});
@@ -35,7 +36,10 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
   }
 
   Future<void> _submit() async {
-    if (_submitting || !(_formKey.currentState?.validate() ?? false)) {
+    final email = _emailController.text.trim();
+    if (_submitting ||
+        ref.read(emailSendsProvider).blocked(email) ||
+        !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
     setState(() {
@@ -45,11 +49,16 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
     });
     try {
       final hasSession = await ref
-          .read(authRepositoryProvider)
-          .signUp(
-            name: _nameController.text.trim(),
-            email: _emailController.text.trim(),
-            password: _passwordController.text,
+          .read(emailSendsProvider.notifier)
+          .send(
+            email,
+            () => ref
+                .read(authRepositoryProvider)
+                .signUp(
+                  name: _nameController.text.trim(),
+                  email: email,
+                  password: _passwordController.text,
+                ),
           );
       if (mounted && !hasSession) {
         _passwordController.clear();
@@ -58,7 +67,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
       }
     } catch (err) {
       if (mounted) {
-        setState(() => _errorMessage = formatAuthError(err));
+        setState(
+          () => _errorMessage = emailRequestError(err, formatAuthError(err)),
+        );
       }
     } finally {
       if (mounted) {
@@ -69,6 +80,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final sends = ref.watch(emailSendsProvider);
+    final seconds = sends.remaining(_emailController.text);
     if (_awaitingConfirmation) {
       return Scaffold(
         body: SafeArea(
@@ -158,6 +171,8 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 const SizedBox(height: 14),
                 TextFormField(
                   controller: _emailController,
+                  enabled: !_submitting,
+                  onChanged: (_) => setState(() => _errorMessage = null),
                   autocorrect: false,
                   enableSuggestions: false,
                   keyboardType: TextInputType.emailAddress,
@@ -236,7 +251,9 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                 ),
                 const SizedBox(height: 20),
                 FilledButton(
-                  onPressed: _submitting ? null : _submit,
+                  onPressed: _submitting || sends.blocked(_emailController.text)
+                      ? null
+                      : _submit,
                   child: _submitting
                       ? const Row(
                           mainAxisSize: MainAxisSize.min,
@@ -253,7 +270,11 @@ class _SignUpScreenState extends ConsumerState<SignUpScreen> {
                             Text('Creating account...'),
                           ],
                         )
-                      : const Text('Create account'),
+                      : Text(
+                          seconds > 0
+                              ? 'Try again in ${seconds}s'
+                              : 'Create account',
+                        ),
                 ),
                 const SizedBox(height: 12),
                 TextButton(

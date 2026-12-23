@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:infra_assist/core/widgets/status_banner.dart';
 import 'package:infra_assist/features/auth/auth_frame.dart';
 import 'package:infra_assist/features/auth/auth_repository.dart';
+import 'package:infra_assist/features/auth/email_links.dart';
 
 /// Handles both requesting a reset link (web redirect / Android deep link)
 /// and updating the password once a recovery session is active.
@@ -39,7 +40,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   }
 
   Future<void> _sendResetLink() async {
-    if (_submitting || !(_formKey.currentState?.validate() ?? false)) {
+    final email = _emailController.text.trim();
+    if (_submitting ||
+        ref.read(emailSendsProvider).blocked(email) ||
+        !(_formKey.currentState?.validate() ?? false)) {
       return;
     }
     setState(() {
@@ -49,8 +53,13 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
     });
     try {
       await ref
-          .read(authRepositoryProvider)
-          .sendPasswordResetEmail(email: _emailController.text.trim());
+          .read(emailSendsProvider.notifier)
+          .send(
+            email,
+            () => ref
+                .read(authRepositoryProvider)
+                .sendPasswordResetEmail(email: email),
+          );
       if (mounted) {
         setState(() {
           _successMessage =
@@ -59,7 +68,9 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
       }
     } catch (err) {
       if (mounted) {
-        setState(() => _errorMessage = formatAuthError(err));
+        setState(
+          () => _errorMessage = emailRequestError(err, formatAuthError(err)),
+        );
       }
     } finally {
       if (mounted) {
@@ -103,6 +114,8 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authControllerProvider);
+    final sends = ref.watch(emailSendsProvider);
+    final seconds = sends.remaining(_emailController.text);
     final updateMode =
         widget.isRecoveryMode &&
         authState.status == AuthStatus.passwordRecovery;
@@ -167,6 +180,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                 if (!updateMode) ...[
                   TextFormField(
                     controller: _emailController,
+                    enabled: !_submitting,
+                    onChanged: (_) => setState(() {
+                      _successMessage = null;
+                      _errorMessage = null;
+                    }),
                     autocorrect: false,
                     enableSuggestions: false,
                     keyboardType: TextInputType.emailAddress,
@@ -187,7 +205,10 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                   ),
                   const SizedBox(height: 18),
                   FilledButton(
-                    onPressed: _submitting ? null : _sendResetLink,
+                    onPressed:
+                        _submitting || sends.blocked(_emailController.text)
+                        ? null
+                        : _sendResetLink,
                     child: _submitting
                         ? const Row(
                             mainAxisSize: MainAxisSize.min,
@@ -204,7 +225,11 @@ class _ResetPasswordScreenState extends ConsumerState<ResetPasswordScreen> {
                               Text('Sending link...'),
                             ],
                           )
-                        : const Text('Send reset link'),
+                        : Text(
+                            seconds > 0
+                                ? 'Send again in ${seconds}s'
+                                : 'Send reset link',
+                          ),
                   ),
                 ] else ...[
                   TextFormField(
