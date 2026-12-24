@@ -43,6 +43,7 @@ export const envSchema = z.object({
   MIN_EVIDENCE_SCORE: requiredFloat(0, 1),
   MAX_UPLOAD_MB: requiredInt(1, 100),
   DAILY_QUESTION_LIMIT: requiredInt(1, 10000),
+  AI_MAX_ACTIVE: requiredInt(1, 64).optional(),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

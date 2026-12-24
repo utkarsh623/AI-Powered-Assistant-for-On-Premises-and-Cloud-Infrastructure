@@ -4,7 +4,6 @@ import type { AppEnv } from '../config/env.js';
 import { getAuthContext } from '../middleware/auth.js';
 import type { chatRequestSchema } from '../schemas/api.js';
 import type { ChatResponder } from '../services/chat.js';
-import { getEphemeralQuotaCount } from '../services/quota.js';
 import {
   featureNotEnabled,
   forbidden,
@@ -53,7 +52,7 @@ export function createChatController(env: AppEnv, chatResponder: ChatResponder) 
       p_mode: body.mode,
       p_product: body.productFilter ?? null,
       p_version: body.versionFilter ?? null,
-      p_limit: env.DAILY_QUESTION_LIMIT - getEphemeralQuotaCount(auth.userId),
+      p_limit: env.DAILY_QUESTION_LIMIT,
     });
     if (error) throw mapSupabaseError(error);
     if (turn?.status === 'quota_exceeded') throw quotaExceeded(env.DAILY_QUESTION_LIMIT);

@@ -6,12 +6,7 @@ import { getUserDailyQuotaStatus } from '../services/quota.js';
 export function createMeController(env: AppEnv) {
   return async (req: Request, res: Response): Promise<void> => {
     const auth = getAuthContext(req);
-    const quota = await getUserDailyQuotaStatus(
-      auth.userClient,
-      env.DAILY_QUESTION_LIMIT,
-      new Date(),
-      auth.userId
-    );
+    const quota = await getUserDailyQuotaStatus(auth.userClient, env.DAILY_QUESTION_LIMIT);
 
     res.status(200).json({
       user: {

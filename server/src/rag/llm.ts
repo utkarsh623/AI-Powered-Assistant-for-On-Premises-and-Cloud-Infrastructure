@@ -1,6 +1,7 @@
 import { setTimeout as sleep } from 'node:timers/promises';
 import { GoogleGenAI } from '@google/genai';
 import type { AppEnv } from '../config/env.js';
+import { extractRetryDelayMs } from './embeddings.js';
 
 export type AnswerErrorKind =
   'timeout' | 'quota_exceeded' | 'safety_blocked' | 'aborted' | 'upstream_error';
@@ -247,6 +248,7 @@ export class GeminiAnswerProvider implements AnswerProvider {
     let emittedDelta = false;
     let restartedModel: string | undefined;
     const maxAttempts = 3;
+    const deadline = Date.now() + timeoutMs;
 
     try {
       const params = this.buildGenerateParams(req, combinedController.signal);
@@ -319,6 +321,30 @@ export class GeminiAnswerProvider implements AnswerProvider {
             timedOut,
             callerAborted: Boolean(req.signal?.aborted),
           });
+          // Only retry explicitly short provider windows on the original model.
+          // Do not switch models for quota exhaustion or start a second draft.
+          const retryMs = classified.kind === 'quota_exceeded' ? extractRetryDelayMs(err) : null;
+          if (
+            retryMs !== null &&
+            retryMs <= 15000 &&
+            attempt === 1 &&
+            !emittedDelta &&
+            Date.now() + retryMs + 3000 < deadline &&
+            !combinedController.signal.aborted
+          ) {
+            restartedModel = model;
+            try {
+              await sleep(retryMs + 150 + Math.floor(Math.random() * 350), undefined, {
+                signal: combinedController.signal,
+              });
+            } catch (interrupted) {
+              throw classifyLlmError(interrupted, {
+                timedOut,
+                callerAborted: Boolean(req.signal?.aborted),
+              });
+            }
+            continue;
+          }
           const isTransientUnavailable =
             classified.kind === 'upstream_error' &&
             /high demand|overloaded|service unavailable|\b503\b|unavailable/i.test(

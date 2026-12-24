@@ -8,6 +8,7 @@ import {
   type RetrievedChunk,
 } from './postprocess.js';
 import { analyzeQuery, type QuerySignals } from './queryAnalyzer.js';
+import { promoteCoverage, queryAspects } from './coverage.js';
 
 export type RetrievalMode = 'keyword' | 'semantic' | 'hybrid';
 
@@ -122,11 +123,12 @@ export class Retriever {
 
     // Only apply hard SQL filters when explicitly requested by user/filter;
     // detected product/version inform version checks and soft preference.
-    const candidateLimit = Math.max(topK * 3, 24);
+    const aspects = mode === 'hybrid' ? queryAspects(input.query) : [];
+    const candidateLimit = Math.max(topK * 3, aspects.length ? 40 : 24);
     const { data, error } = await this.client.rpc('hybrid_search', {
       query_text: signals.normalizedQuery,
       query_embedding: queryEmbedding,
-      exact_terms: signals.exactTerms,
+      exact_terms: [...new Set([...signals.exactTerms, ...aspects.flat()])],
       filter_product: input.productFilter?.trim() || null,
       filter_version: input.versionFilter?.trim() || null,
       match_count: candidateLimit,
@@ -142,7 +144,13 @@ export class Retriever {
     }
 
     const rawCandidates = ((data ?? []) as HybridSearchRpcRow[]).map(mapRpcRow);
-    const processed = postprocessRetrievedChunks(rawCandidates, {
+    const ordered = promoteCoverage(
+      rawCandidates,
+      aspects,
+      input.productFilter || signals.detectedProduct,
+      topK
+    );
+    const processed = postprocessRetrievedChunks(ordered, {
       topK,
       requestedProduct: input.productFilter ?? signals.detectedProduct,
       requestedVersion: input.versionFilter ?? signals.detectedVersion,

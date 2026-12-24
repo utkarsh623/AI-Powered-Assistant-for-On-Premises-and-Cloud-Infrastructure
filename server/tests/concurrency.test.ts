@@ -1,4 +1,4 @@
-import { fakeChatRpc } from './helpers/chatRpc.js';
+import { fakeChatRpc, resetEphemeralQuotaTracker } from './helpers/chatRpc.js';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import request from 'supertest';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -7,7 +7,7 @@ import type { AppEnv } from '../src/config/env.js';
 import type { EmbeddingProvider } from '../src/rag/embeddings.js';
 import type { AnswerProvider } from '../src/rag/llm.js';
 import type { RetrieverLike } from '../src/services/groundedChat.js';
-import { resetEphemeralQuotaTracker } from '../src/services/quota.js';
+
 import type { SupabaseClientFactory } from '../src/services/supabase.js';
 
 const CONCURRENT_USER_COUNT = 10;

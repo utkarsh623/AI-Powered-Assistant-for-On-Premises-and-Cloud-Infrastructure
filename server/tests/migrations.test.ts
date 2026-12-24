@@ -70,8 +70,15 @@ describe('Supabase SQL migrations audit', () => {
     expect(normalizedSql).not.toMatch(/raw_user_meta_data\s*->>\s*'role'/);
     expect(normalizedSql).not.toMatch(/user_metadata\s*->>\s*'role'/);
     // Security definer helpers must live in private schema, not public
-    expect(normalizedSql).not.toMatch(
-      /create\s+(or\s+replace\s+)?function\s+public\.[\s\S]*?security\s+definer/
+    const functions = normalizedSql.split(/(?=create\s+(?:or\s+replace\s+)?function\s+)/);
+    for (const definition of functions) {
+      if (/^create\s+(?:or\s+replace\s+)?function\s+public\./.test(definition)) {
+        expect(definition).not.toMatch(/security\s+definer/);
+      }
+    }
+    expect(normalizedSql).toContain('alter table private.ai_daily_usage enable row level security');
+    expect(normalizedSql).toContain(
+      'revoke all on function private.ai_usage(integer,boolean) from public,anon'
     );
     // Avoid quoted comma-separated search_path literals (PostgreSQL treats them as one schema name)
     expect(normalizedSql).not.toMatch(/set\s+search_path\s*=\s*'[^']*,[^']*'/);

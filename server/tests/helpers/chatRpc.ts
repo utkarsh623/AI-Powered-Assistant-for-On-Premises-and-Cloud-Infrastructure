@@ -1,5 +1,10 @@
 import type { SupabaseClient } from '@supabase/supabase-js';
 
+const logs = new Map<string, number>();
+export function resetEphemeralQuotaTracker() {
+  logs.clear();
+}
+
 // Mirror the database functions against the suites' existing per-user stores.
 // The live RLS suite exercises the SQL itself, including transaction rollback.
 export function fakeChatRpc(userId: string | null) {
@@ -7,7 +12,7 @@ export function fakeChatRpc(userId: string | null) {
     if (name === 'infraassist_current_profile') {
       return this.from('profiles').select('id,name,role').eq('id', userId).single();
     }
-    if (name === 'begin_chat_turn') {
+    if (name === 'begin_chat_turn' || name === 'ai_usage') {
       const day = new Date();
       day.setUTCHours(0, 0, 0, 0);
       const { count, error } = await this.from('messages')
@@ -15,8 +20,12 @@ export function fakeChatRpc(userId: string | null) {
         .eq('role', 'user')
         .gte('created_at', day.toISOString());
       if (error) return { data: null, error };
-      if ((count ?? 0) >= Number(p.p_limit))
-        return { data: { status: 'quota_exceeded' }, error: null };
+      const used = (count ?? 0) + (logs.get(userId!) ?? 0);
+      if (name === 'ai_usage' && (!p.p_consume || used < Number(p.p_limit))) {
+        if (p.p_consume) logs.set(userId!, (logs.get(userId!) ?? 0) + 1);
+        return { data: { status: 'ok', used: used + Number(p.p_consume) }, error: null };
+      }
+      if (used >= Number(p.p_limit)) return { data: { status: 'quota_exceeded' }, error: null };
       let conversationId = p.p_conversation_id;
       let history: unknown[] = [];
       if (conversationId) {

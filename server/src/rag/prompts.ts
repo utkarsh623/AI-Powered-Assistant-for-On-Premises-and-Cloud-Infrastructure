@@ -1,4 +1,5 @@
 import type { RetrievedChunk, VersionWarning } from './postprocess.js';
+import { matchingAspects, queryAspects } from './coverage.js';
 import { analyzeQuery, type QuerySignals } from './queryAnalyzer.js';
 
 export const REQUIRED_ANSWER_SECTIONS = [
@@ -354,6 +355,10 @@ export function buildGroundedUserPrompt(params: {
     );
   }
 
+  parts.push(
+    'For multi-part requests, pair each supported check with its own passage. Read the exact row for each resource in a table. Separate missing details from documented checks for the same product. Search matches are navigation hints only. Do not cite a hint or infer commands from names. If the core request is unsupported, refuse as instructed.'
+  );
+  const aspects = queryAspects(params.question);
   const sourceBlocks = params.sources.map((src) => {
     const cleanContent = sanitizeUntrustedText(src.content);
     const meta = [
@@ -364,7 +369,11 @@ export function buildGroundedUserPrompt(params: {
       `heading="${sanitizeUntrustedText(src.headingPath)}"`,
       `retrieved_at="${src.retrievedAt}"`,
     ].join(' ');
-    return `<retrieved_source ${meta}>\n${cleanContent}\n</retrieved_source>`;
+    const hits = matchingAspects(cleanContent, aspects);
+    const focus = hits.length
+      ? 'Search matches (verify in passage): ' + hits.join(', ') + '\n'
+      : '';
+    return `<retrieved_source ${meta}>\n${focus}${cleanContent}\n</retrieved_source>`;
   });
 
   parts.push(`<retrieved_sources>\n${sourceBlocks.join('\n\n')}\n</retrieved_sources>`);

@@ -39,6 +39,12 @@ flutter build web --no-pub
 
 ## 4. Supabase Migrations & Live RLS Tests (`/supabase` & `/server`)
 
+Apply all migrations through `20261224230539_shared_ai_daily_usage.sql` before the API rollout. Chat and approved log analysis reserve one daily slot using the same PostgreSQL profile lock. The private counter stores only the account ID, UTC day and total. The next day's first reservation replaces that row. Deleting a conversation does not restore quota. Previously unpersisted log counts cannot be imported during the first rollout.
+
+Each API process admits six active interactive requests by default, with room for twelve more to wait up to six seconds. Each user may have two active or waiting. Saturation returns HTTP 429 and Retry-After before charging the daily quota. Set `AI_MAX_ACTIVE` between 1 and 64 to tune capacity after load testing. Minute limits and queue capacity remain per process. Account for all replicas and background evaluations when budgeting provider capacity.
+
+Hybrid retrieval prioritizes passages for distinct technical concepts while keeping the highest-ranked result for evidence gating. A short provider-directed rate-limit delay of up to 15 seconds can be retried once on the original model before any text is emitted, within the existing generation deadline. Daily quota exhaustion without a short retry window still returns a provider error.
+
 Apply `20261223012000_chat_turns.sql` before deploying the API. Chat uses `begin_chat_turn` for quota checks, recent context and the question, and `save_chat_answer` to save the reply with its citations. Both functions run with the signed-in user's permissions. From `server`, run `npm run test:rls -- tests/chatTurns.integration.test.ts` to check isolation, concurrent quota use and rollback. This test creates and removes two temporary users.
 
 Also apply `20261223091500_current_profile.sql` before deploying the API. Each authenticated request checks the session and fetches the caller's profile in parallel. The API rejects mismatched identities and never caches roles.

@@ -198,7 +198,7 @@ export async function withRetry<T>(fn: () => Promise<T>, options: RetryOptions =
         throw err;
       }
       const serverDelayMs = extractRetryDelayMs(err);
-      if (serverDelayMs !== null && serverDelayMs > 120_000) {
+      if (serverDelayMs !== null && serverDelayMs + 500 > maxDelayMs) {
         // Long delays (e.g., hours for daily RPD caps) cannot clear within request retries.
         throw err;
       }
@@ -243,7 +243,10 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
     if (deps?.client) {
       this.client = deps.client;
     } else {
-      const sdk = new GoogleGenAI({ apiKey: env.GEMINI_API_KEY });
+      const sdk = new GoogleGenAI({
+        apiKey: env.GEMINI_API_KEY,
+        httpOptions: { retryOptions: { attempts: 1 }, timeout: 30000 },
+      });
       this.client = {
         embedContent: (params) => sdk.models.embedContent(params),
       };
@@ -252,10 +255,20 @@ export class GeminiEmbeddingProvider implements EmbeddingProvider {
 
   public async embedOne(input: EmbedInput, signal?: AbortSignal): Promise<number[]> {
     const req = buildEmbeddingRequest(this.modelName, this.dimensions, input);
-    const response = await withRetry(() => this.client.embedContent(req), {
-      ...this.retryOptions,
-      ...(signal !== undefined ? { signal } : {}),
-    });
+    const bound = input.task === 'query' ? AbortSignal.timeout(12000) : undefined;
+    const abortSignal = bound && signal ? AbortSignal.any([bound, signal]) : (bound ?? signal);
+    const response = await withRetry(
+      () =>
+        this.client.embedContent({
+          ...req,
+          config: { ...req.config, ...(abortSignal ? { abortSignal } : {}) },
+        }),
+      {
+        ...(bound ? { maxRetries: 1, maxDelayMs: 1200 } : {}),
+        ...this.retryOptions,
+        ...(abortSignal !== undefined ? { signal: abortSignal } : {}),
+      }
+    );
 
     const values = response.embeddings?.[0]?.values ?? response.embedding?.values;
     if (!values || values.length === 0) {

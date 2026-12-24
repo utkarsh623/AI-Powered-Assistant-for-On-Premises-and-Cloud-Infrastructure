@@ -78,6 +78,19 @@ it('isolates chat turns, serializes the last quota slot and rolls back incomplet
       { role: 'user', content: 'First' },
       { role: 'assistant', content: 'Reply' },
     ]);
+    const last = await Promise.all([
+      owner.rpc('ai_usage', { p_consume: true, p_limit: 3 }),
+      owner.rpc('begin_chat_turn', { ...followUp, p_limit: 3 }),
+    ]);
+    expect(last.map((r) => r.data?.status).sort()).toEqual(['ok', 'quota_exceeded']);
+    const status = { p_consume: false, p_limit: 3 };
+    expect((await other.rpc('ai_usage', status)).data.used).toBe(0);
+    const deleted = await owner.from('conversations').delete().eq('id', thread);
+    expect(deleted.error).toBeNull();
+    expect((await owner.rpc('ai_usage', status)).data.used).toBe(3);
+    expect((await owner.rpc('begin_chat_turn', { ...start, p_limit: 3 })).data.status).toBe(
+      'quota_exceeded'
+    );
   } finally {
     const cleanup = await Promise.all(ids.map((id) => admin.auth.admin.deleteUser(id)));
     for (const result of cleanup) expect(result.error).toBeNull();

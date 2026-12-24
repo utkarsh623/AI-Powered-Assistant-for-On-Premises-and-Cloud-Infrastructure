@@ -44,6 +44,7 @@ function createUserStubFactory(): SupabaseClientFactory {
       },
     },
     async rpc(name: string) {
+      if (name === 'ai_usage') return { data: { status: 'ok', used: 1 }, error: null };
       if (name !== 'infraassist_current_profile') throw new Error('Unexpected RPC');
       return {
         data: { id: '11111111-1111-4111-8111-111111111111', role: 'user', name: 'Operator' },

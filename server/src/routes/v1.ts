@@ -5,6 +5,7 @@ import { openApiSpec } from '../config/openapi.js';
 import { createAdminDocumentsController } from '../controllers/adminDocuments.js';
 import { createAdminEvaluationController } from '../controllers/adminEvaluation.js';
 import { createChatController } from '../controllers/chat.js';
+import { createAiCapacity } from '../middleware/aiCapacity.js';
 import { getChunkById } from '../controllers/chunks.js';
 import {
   deleteConversation,
@@ -71,6 +72,7 @@ export function createV1Router(deps: V1RouterDependencies): Router {
   const requireAdmin = requireRole('admin');
   const apiRateLimiter = createPerUserRateLimiter(deps.rateLimits.api);
   const chatRateLimiter = createPerUserRateLimiter(deps.rateLimits.chat);
+  const admitAi = createAiCapacity(deps.env.AI_MAX_ACTIVE);
   const upload = multer({
     storage: multer.memoryStorage(),
     limits: {
@@ -112,7 +114,7 @@ export function createV1Router(deps: V1RouterDependencies): Router {
 
   router.get('/me', meController);
 
-  router.post('/chat', chatRateLimiter, validateBody(chatRequestSchema), chatController);
+  router.post('/chat', chatRateLimiter, validateBody(chatRequestSchema), admitAi(chatController));
 
   router.get('/conversations', validateQuery(listConversationsQuerySchema), listConversations);
   router.patch(
@@ -164,7 +166,7 @@ export function createV1Router(deps: V1RouterDependencies): Router {
     '/logs/troubleshoot',
     chatRateLimiter,
     validateBody(troubleshootLogsSchema),
-    logsController.troubleshoot
+    admitAi(logsController.troubleshoot)
   );
 
   // Admin routes (role guard + secret-key admin client)
