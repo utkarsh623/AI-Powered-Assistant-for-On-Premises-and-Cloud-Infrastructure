@@ -87,7 +87,7 @@ Follow these steps to run InfraAssist cleanly from a fresh `git clone`.
 - **Flutter SDK:** `3.38.3` (`stable` channel, Dart `3.10.1`)
 - **Cloud Accounts / Keys:**
   - Free [Supabase](https://supabase.com) project (Auth + PostgreSQL 17 with `pgvector` + Storage)
-  - [Google AI Studio / Gemini API](https://ai.google.dev) key (`gemini-embedding-2` & `gemini-3.8-flash`)
+  - [Google AI Studio / Gemini API](https://ai.google.dev) key (`gemini-embedding-2`, `gemini-3.5-flash-lite`, optional `gemini-3.1-flash-lite` fallback)
   - Optional for deployment: [Render](https://render.com) + [Firebase Hosting](https://firebase.google.com) CLI (`firebase-tools`) + JDK 17/21 (`keytool` & Android SDK)
 
 ### Step 1: Clone & Install Dependencies
@@ -111,7 +111,7 @@ cd ..
    ```powershell
    Copy-Item server/.env.example server/.env
    ```
-   Fill in every required variable (`PORT`, `NODE_ENV`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `GEMINI_EMBED_MODEL=gemini-embedding-2`, `GEMINI_CHAT_MODEL=gemini-3.8-flash`, `EMBED_DIM=768`, `ALLOWED_ORIGINS=http://localhost:8080,http://localhost:3000`, `RETRIEVAL_TOP_K=8`, `MIN_EVIDENCE_SCORE=0.35`, `MAX_UPLOAD_MB=10`, `DAILY_QUESTION_LIMIT=50`). Express fails fast at startup if any variable is missing or malformed.
+   Fill in every required variable (`PORT`, `NODE_ENV`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY`, `SUPABASE_SECRET_KEY`, `GEMINI_API_KEY`, `GEMINI_EMBED_MODEL=gemini-embedding-2`, `GEMINI_CHAT_MODEL=gemini-3.5-flash-lite`, optional `GEMINI_FALLBACK_MODEL=gemini-3.1-flash-lite`, `EMBED_DIM=768`, `ALLOWED_ORIGINS=http://localhost:8080,http://localhost:3000`, `RETRIEVAL_TOP_K=8`, `MIN_EVIDENCE_SCORE=0.35`, `MAX_UPLOAD_MB=10`, `DAILY_QUESTION_LIMIT=50`). Express fails fast at startup if any variable is missing or malformed.
 
 2. **Flutter Client (`app/env.json`):**
    ```powershell
@@ -139,7 +139,7 @@ Sign up your administrator email in the app or Supabase Auth Dashboard, then run
 ```powershell
 cd server
 
-# Preview curated 20-document corpus manifest offline
+# Preview curated 30-document corpus manifest offline
 npm run coverage -- --manifest
 
 # Bulk-ingest the curated official docs into Supabase + Gemini embeddings
@@ -171,7 +171,7 @@ cd server
 npm run format:check
 npm run lint
 npm run typecheck
-npm test                           # 14 Vitest files / 64 tests (unit, API, OWASP, 10-user concurrency, E2E)
+npm test                           # 14 Vitest files / 74 tests (unit, API, OWASP, 10-user concurrency, E2E)
 npm audit --audit-level=moderate   # Verify 0 vulnerable dependencies
 npm run audit:secrets              # Scan full Git history for leaked credentials
 npm run build                      # Compile strict TypeScript to dist/
@@ -187,7 +187,7 @@ npm run eval                       # Reproduces benchmark_30 runs & exports CSV/
 cd app
 dart format --output=none --set-exit-if-changed .
 flutter analyze
-flutter test                       # 26 unit/widget tests (including 2.0x textScaleFactor a11y checks)
+flutter test                       # 34 unit/widget tests (including 2.0x textScaleFactor a11y & auth callback checks)
 flutter test integration_test/app_e2e_test.dart -d flutter-tester
 flutter build web --release --no-pub --dart-define-from-file=env.json
 ```
@@ -204,7 +204,7 @@ flutter build web --release --no-pub --dart-define-from-file=env.json
 | [docs/api.md](docs/api.md) & [docs/openapi.yaml](docs/openapi.yaml) | Complete Express `/api/v1` REST + SSE reference and OpenAPI 3.1 schema |
 | [docs/setup.md](docs/setup.md) | Detailed local development commands and CLI scripts |
 | [docs/user-guide.md](docs/user-guide.md) | Standard user and administrator workflows |
-| [docs/corpus-catalog.md](docs/corpus-catalog.md) | Curated 20-document official starter corpus across all 4 demo scenarios |
+| [docs/corpus-catalog.md](docs/corpus-catalog.md) | Curated 30-document official starter corpus across all 4 demo scenarios |
 | [docs/test-report.md](docs/test-report.md) | Phase 11 QA matrix, OWASP API Top 10 audit, dependency & secret scans |
 | [docs/feature-verification.md](docs/feature-verification.md) | Semester III objectives, implementation evidence and remaining checks |
 | [docs/evaluation-report.md](docs/evaluation-report.md) | Thesis evaluation design, metrics, tuning protocol, and failure taxonomy |

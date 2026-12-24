@@ -2,7 +2,7 @@ export const openApiSpec = {
   openapi: '3.1.0',
   info: {
     title: 'InfraAssist API',
-    version: '1.0.0',
+    version: '1.0.1',
     description:
       'REST and SSE API for InfraAssist: AI-Powered Assistant for On-Premises and Cloud Infrastructure Setup and Troubleshooting Using Retrieval-Augmented Generation.',
   },
@@ -245,7 +245,7 @@ export const openApiSpec = {
         responses: {
           '200': {
             description:
-              'Server-Sent Events stream (meta, token, citations, done, error with status answered | needs_more_info | insufficient_evidence)',
+              'Server-Sent Events stream (meta, token, citations, done, error). Draft tokens may be cleared and restarted once via citations { restarting: true, correctedContent: "", citations: [] } on transient 503 overload. Before any token arrives, retryable errors may emit up to 3 related reading citations with citationsVerified: false. Terminal done carries status (answered | needs_more_info | insufficient_evidence), actual model, attempts, and reused flag.',
             content: { 'text/event-stream': { schema: { type: 'string' } } },
           },
           '400': { description: 'Validation error' },

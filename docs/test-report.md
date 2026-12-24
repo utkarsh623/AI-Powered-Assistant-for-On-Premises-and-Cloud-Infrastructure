@@ -3,9 +3,11 @@
 **Date:** 2026-12-13 / 2026-12-14  
 **Scope:** End-to-end automated quality, OWASP API Top 10 (2023) security review, Postgres RLS & least-privilege audit, dependency vulnerability audit, Git history secret scan, 10-concurrent-user testing within free-tier limits, and Flutter unit/widget/E2E verification.
 
+**Update (2026-12-24, `1.0.1+3` Release State):** Historical Phase 11 counts remain preserved below for audit traceability. Current suites pass **14/14 server files (`74/74` tests)** (`groundedChat.test.ts`: `20`, `ingestion.test.ts`: `9`, `embeddings.test.ts`: `6`, `smoke.test.ts`: `1`), **`0` npm audit vulnerabilities** (`css-what ^8.1.0` + `parse5 ^8.1.1` overrides), **`0` `audit:secrets` / `gitleaks v8.30.1` findings**, **`34/34` Flutter unit/widget tests** (including `account_privacy_test.dart` and `auth_callback_test.dart`), and live `test:rls` + `chatTurns.integration.test.ts` verified in [feature-verification.md](feature-verification.md).
+
 ---
 
-## 1. Executive Summary
+## 1. Executive Summary (Original Phase 11 Snapshot)
 
 | Gate | Scope & Method | Observed Status | Notes |
 | :--- | :--- | :--- | :--- |

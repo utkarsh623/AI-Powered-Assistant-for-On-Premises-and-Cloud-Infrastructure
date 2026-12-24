@@ -152,7 +152,8 @@
 
 - See [feature verification](feature-verification.md) for the seven objectives, test evidence and remaining review work.
 - Signup and resend now use separate callbacks from password recovery. Normal sessions cannot reach the update form via old links.
-- The local release checks passed for 64 server tests, 26 Flutter unit and widget tests, one simulated end-to-end workflow, static analysis, dependency and secret scans, and web and Android builds.
+- **2026-12-23 / 2026-12-24 Release `1.0.1+3` & Reliability Hardening (`8186cba`):** Added `begin_chat_turn` / `save_chat_answer` and `infraassist_current_profile` `SECURITY INVOKER` migrations, separate signup/resend callback (`io.infraassist.app://confirm-email`) with `EmailLinkStorage` PKCE rollback, public `privacy.html` + `delete-account` Edge Function, `GEMINI_FALLBACK_MODEL` (`gemini-3.1-flash-lite`) + single mid-stream `503` draft-discard restart + pre-token related-reading fallback, 30-document / 434-chunk corpus, blinded offline human review kit (`eval/review/`), and updated `docs/corpus-catalog.md`, `render.yaml`, `deploy.yml`, `openapi.yaml`, and `docs/InfraAssist_Complete_Project_Guide.pdf`.
+- Current verified local checks: **74/74 server tests** (`14` Vitest files), **34/34 Flutter unit/widget tests**, `0` lint/format/type/analyzer issues, `0` npm audit vulnerabilities, and `0` Gitleaks/secret-scan findings across all commits. *(Live `test:rls` + `chatTurns.integration.test.ts` reported `7/7` in `docs/feature-verification.md`; independent dual human `0–2` scoring and physical Android testing remain pending.)*
 - HTML ingestion now uses LinkeDOM for cleanup and Readability for article extraction. The tests cover full pages and short fragments with commands and warnings.
 
 ## How a New Session Should Resume
