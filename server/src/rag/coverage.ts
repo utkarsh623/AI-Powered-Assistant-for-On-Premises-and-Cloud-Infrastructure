@@ -7,9 +7,12 @@ const concepts: Array<[RegExp, string[]]> = [
     /\b(?:root ca|root cert(?:ificate)?s?|certification authority)\b/i,
     ['certification authority', 'root ca', 'root certificate'],
   ],
-  [/\b(?:binding|bindings|sslcert|thumbprint)\b/i, ['thumbprint', 'sslcert', 'binding']],
+  [
+    /\b(?:bindings?|sslcert|thumbprint|root ca|certification authority)\b/i,
+    ['thumbprint', 'sslcert', 'binding'],
+  ],
   [/\b(?:hostname|san|common name)\b/i, ['common name', 'subject alternative name', 'hostname']],
-  [/\bkerberos\b/i, ['kerberos']],
+  [/\b(?:kerberos|domain trust|vda registration|controller sids?)\b/i, ['kerberos']],
   [/\b(?:time sync\w*|clock skew)\b/i, ['clock skew', 'time synchronization']],
   [/\b(?:blobs?|blob storage)\b/i, ['privatelink.blob', 'blob']],
   [/\b(?:key vault|vaultcore)\b/i, ['vaultcore', 'key vault']],
@@ -19,14 +22,35 @@ const concepts: Array<[RegExp, string[]]> = [
   ],
   [/\b(?:retransmi\w+|duplicate ack\w*)\b/i, ['retransmission', 'duplicate ack']],
   [/\b(?:firewall|port[s]?)\b/i, ['firewall', 'ports']],
-  [/\b(?:dns forwarding|forwarders?)\b/i, ['forwarder', 'forwarding']],
+  [
+    /\b(?:dns forwarding|forwarders?|on-premises DNS|on-premises workloads?)\b/i,
+    ['conditional forwarder', 'dns forwarder', 'forwarding'],
+  ],
+  [/\bprivate endpoints?\b/i, ['zone group']],
+  [/\b(?:bastion|azurebastionsubnet)\b/i, ['azurebastionsubnet']],
 ];
 
 export function queryAspects(query: string): string[][] {
-  return concepts
+  const aspects = concepts
     .filter(([pattern]) => pattern.test(query))
     .slice(0, 6)
     .map(([, terms]) => terms);
+  if (
+    /\bdns\b/i.test(query) &&
+    /\b(?:timeouts?|timed out|unresponsive|unreachable|resolution failures?)\b/i.test(query)
+  ) {
+    aspects.push(['nslookup', 'resolve-dnsname'], ['port 53']);
+  }
+  if (/\bbastion\b/i.test(query) && /\b(?:nsg|rules?|ports?|firewall)\b/i.test(query)) {
+    aspects.push(['inbound traffic', 'ingress traffic'], ['outbound traffic', 'egress traffic']);
+  }
+  if (
+    /\b(?:nsg|network security groups?)\b/i.test(query) &&
+    /\b(?:associat(?:e|ing|ion)|attach(?:ing)?)\b/i.test(query)
+  ) {
+    aspects.push(['same region', 'same location']);
+  }
+  return aspects.slice(0, 8);
 }
 
 export function matchingAspects(content: string, aspects: string[][]): string[] {

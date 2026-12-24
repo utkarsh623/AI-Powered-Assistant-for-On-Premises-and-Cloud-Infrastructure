@@ -42,6 +42,16 @@ it.each([
 
 const row = (content: string, product = 'Windows Server') => ({ product, content });
 describe('multi-part retrieval', () => {
+  it('only expands diagnostic terms within their domain', () => {
+    expect(queryAspects('database timeout')).toEqual([]);
+    expect(queryAspects('DNS client timeouts').flat()).toContain('nslookup');
+    expect(queryAspects('attach printer')).toEqual([]);
+    expect(queryAspects('associate network security group').flat()).toContain('same region');
+    const parts = queryAspects('Bastion firewall rules').flat();
+    expect(parts).toEqual(
+      expect.arrayContaining(['azurebastionsubnet', 'inbound traffic', 'outbound traffic'])
+    );
+  });
   it('retains the top result and covers rare concepts before repeated introductions', () => {
     const candidates = [
       row('TCP retransmission'),

@@ -1,5 +1,11 @@
 # InfraAssist reliability and answer review
 
+## December 25 follow-up (India)
+
+The [first hosted run after shared daily quotas](hosted-d2c4d2b.json) on commit `d2c4d2b` used 30 documents and two concurrent test users. All 25 in-scope answers included their expected reference, and the five unsupported requests were declined. Median first text was 2.53 s, median completion 5.33 s and p95 7.15 s. The automated judge gave 1.80/2 for correctness and 1.68/2 for citation support. It still flagged missing steps and evidence, including DNS forwarding and Azure network prerequisites. The earlier trials below retain their original labels and reviewer batches.
+
+An earlier local trial against the real providers encountered two quota failures out of 30. The deployed version added a single bounded retry for explicit short rate-limit windows. This hosted run did not trigger that path. Local tests exercise short and long waits, user isolation and admission control. A 100-request synthetic burst admitted six immediately, queued twelve and rejected 82 before generation. A separate production check handled ten simultaneous authenticated profile reads. These tests do not establish the maximum number of simultaneous live model generations.
+
 **Decision on 23 December 2026 UTC** — keep access limited to a monitored beta. The latest full trial completed all 30 requests. It delivered 24 in-scope answers, declined one in-scope question and correctly refused five unsupported requests. A separate six-question check encountered a terminal provider error. Two independent human assessments are pending.
 
 ## Hosted trials
